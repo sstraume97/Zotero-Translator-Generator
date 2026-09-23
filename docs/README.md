@@ -1,6 +1,6 @@
 # Dokumentasjon
 
-Dokumentasjonen for Zotero Translator Generator er delt i fem deler:
+Dokumentasjonen for Zotero Translator Generator består av disse delene:
 
 | Dokument | Innhold | Målgruppe |
 |---|---|---|
@@ -8,7 +8,8 @@ Dokumentasjonen for Zotero Translator Generator er delt i fem deler:
 | [Redigere eksisterende translatorer](redigere-eksisterende.md) | Åpne translatorer fra fil, Zotero og GitHub, hva som gjenkjennes, advarsler og de to lagringsmodusene | Alle som skal videreutvikle eller vedlikeholde translatorer |
 | [Referanse for generert kode](generert-kode.md) | Hvilken kode hver innstilling gir, filformatet, den innbakte innstillingsblokken og testformatet | De som vil forstå eller tilpasse den genererte koden, eller sende translatorer inn til zotero/translators |
 | [Feilsøking og spørsmål](feilsoking.md) | Vanlige problemer og løsninger | Alle |
-| [Utviklerveiledning](utvikling.md) | Arkitektur, moduler, meldinger, lagring, tester og bygging | De som skal endre selve utvidelsen |
+| [Utviklerveiledning](utvikling.md) | Arkitektur, moduler, meldinger, lagring, tester, bygging og versjonering | De som skal endre selve utvidelsen |
+| [Endringslogg](../CHANGELOG.md) | Hva som er endret i hver versjon | Alle |
 
 ## Begreper
 

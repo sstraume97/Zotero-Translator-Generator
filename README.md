@@ -17,6 +17,7 @@ Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
 - [Referanse for generert kode](docs/generert-kode.md)
 - [Feilsøking og spørsmål](docs/feilsoking.md)
 - [Utviklerveiledning](docs/utvikling.md)
+- [Endringslogg](CHANGELOG.md)
 
 ## Hva den gjør
 

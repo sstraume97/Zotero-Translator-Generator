@@ -59,7 +59,7 @@ npm run build:firefox   # Mozilla Firefox → .output/firefox-mv3
 3. Midlertidige utvidelser fjernes når Firefox avsluttes, og må lastes inn på nytt ved neste oppstart.
 4. Første gang panelet åpnes på en nettside, vises knappen **Gi tilgang til nettsider**. Firefox behandler tilgang til nettsider som valgfri, og utvidelsen virker ikke før tilgangen er gitt.
 
-Etter en ny versjon av kildekoden (`git pull`) må utvidelsen bygges på nytt og lastes inn på nytt (oppdateringsknappen på utvidelsessiden).
+Etter en ny versjon av kildekoden (`git pull`) må utvidelsen bygges på nytt og lastes inn på nytt med **Last inn på nytt** (↻) på utvidelsessiden. Åpne faner må også lastes på nytt. Kontroller at versjonsnummeret på utvidelsessiden og nederst i panelet stemmer med den nyeste versjonen i [endringsloggen](../CHANGELOG.md). Se også [Feilsøking](feilsoking.md#utvidelsen-virker-ikke-etter-en-oppdatering).
 
 Panelet åpnes ved å klikke på utvidelsesikonet i verktøylinjen. I Edge og Chrome åpnes det som et sidepanel til høyre; i Firefox som en sidestolpe (sidebar). Panelet følger alltid fanen som er aktiv i samme vindu.
 

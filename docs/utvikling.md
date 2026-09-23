@@ -15,9 +15,10 @@ Dette dokumentet beskriver hvordan utvidelsen er bygd opp, og hvordan den videre
 9. [Tester](#9-tester)
 10. [Skript](#10-skript)
 11. [Bygge og publisere](#11-bygge-og-publisere)
-12. [Oppskrifter for vanlige endringer](#12-oppskrifter-for-vanlige-endringer)
-13. [Konvensjoner](#13-konvensjoner)
-14. [Lisens og tredjepartsinnhold](#14-lisens-og-tredjepartsinnhold)
+12. [Versjoner og utgivelser](#12-versjoner-og-utgivelser)
+13. [Oppskrifter for vanlige endringer](#13-oppskrifter-for-vanlige-endringer)
+14. [Konvensjoner](#14-konvensjoner)
+15. [Lisens og tredjepartsinnhold](#15-lisens-og-tredjepartsinnhold)
 
 ---
 
@@ -339,7 +340,55 @@ npm run zip:firefox    # .output/*-firefox.zip og kildekodearkiv, for addons.moz
 - **Manifestets beskrivelse** er lokalisert i `public/_locales/{en,nb}/messages.json`.
 - **CI:** `.github/workflows/ci.yml` kjører typesjekk, tester og bygg for Chrome og Firefox ved push til `main` og i pull requests.
 
-## 12. Oppskrifter for vanlige endringer
+## 12. Versjoner og utgivelser
+
+### Versjonsnummer
+
+Utvidelsen følger [semantisk versjonering](https://semver.org/lang/no/) på formen `MAJOR.MINOR.PATCH`:
+
+| Del | Økes når | Eksempel |
+|---|---|---|
+| `PATCH` | Feilrettinger uten ny funksjonalitet | 0.2.0 → 0.2.1 |
+| `MINOR` | Ny funksjonalitet, eller (før 1.0) endringer som ikke er bakoverkompatible | 0.2.1 → 0.3.0 |
+| `MAJOR` | Endringer som ikke er bakoverkompatible, etter 1.0 | 1.4.2 → 2.0.0 |
+
+Som «ikke bakoverkompatibel» regnes særlig endringer som gjør at lagrede prosjekter eller filer med innbakte innstillinger ikke kan åpnes som før. Slike endringer krever også at `version` i `TranslatorSpec` økes (se [kapittel 5](#5-datamodellen)).
+
+Versjonsnummeret har én kilde: `version` i `package.json`. WXT skriver det inn i `manifest.json`, og panelet viser det i bunnlinjen (`browser.runtime.getManifest().version`). Nettleserbutikkene krever at versjonen er høyere for hver opplasting, og Chromium godtar bare opptil fire tall skilt med punktum. Bruk derfor ikke forhåndsversjonssuffiks som `-beta.1`.
+
+### Endringslogg
+
+Alle vesentlige endringer føres i [CHANGELOG.md](../CHANGELOG.md) etter [Keep a Changelog](https://keepachangelog.com/no/1.1.0/). Endringer føres under *Ikke utgitt* etter hvert som de gjøres, gruppert som *Lagt til*, *Endret*, *Rettet*, *Fjernet* og *Sikkerhet*.
+
+### Slik lages en ny versjon
+
+1. Flytt punktene under *Ikke utgitt* i `CHANGELOG.md` til en ny overskrift med versjonsnummer og dato, oppdater sammenligningslenkene nederst i filen, og commit.
+2. Øk versjonen. Kommandoen oppdaterer `package.json` og `package-lock.json`, committer og lager taggen `vX.Y.Z`:
+
+   ```bash
+   npm version patch    # eller minor / major
+   ```
+
+3. Send commit og tagg til GitHub:
+
+   ```bash
+   git push --follow-tags
+   ```
+
+4. Bygg pakkene som skal distribueres:
+
+   ```bash
+   npm run zip
+   npm run zip:firefox
+   ```
+
+Kontroller til slutt at versjonsnummeret i bunnlinjen i panelet og på utvidelsessiden i nettleseren stemmer med den nye versjonen.
+
+### Utviklingsbygg
+
+Mellom versjoner beholder utviklingsbygg samme versjonsnummer. Når du laster et nytt bygg inn i nettleseren, må utvidelsen lastes inn på nytt på utvidelsessiden (↻), og åpne faner må lastes på nytt. Se [Feilsøking](feilsoking.md#utvidelsen-virker-ikke-etter-en-oppdatering).
+
+## 13. Oppskrifter for vanlige endringer
 
 ### Ny opprydding (transform)
 
@@ -366,7 +415,7 @@ Samme mønster som over: `ValueSource` → `sourceExpr` → `readSource` → `pa
 
 `npm run update-schema`, kjør testene og commit `src/assets/schema.json`.
 
-## 13. Konvensjoner
+## 14. Konvensjoner
 
 - **Kode og kommentarer** skrives på engelsk; brukerrettet tekst går gjennom `i18n.ts`.
 - **Generert kode** skal følge zotero/translators: tabulatorinnrykk, enkle anførselstegn, strukturen i `.bin/templates/web.js`, ingen utdaterte funksjoner (`ZU.doGet`, `ZU.processDocuments`).
@@ -374,7 +423,7 @@ Samme mønster som over: `ValueSource` → `sourceExpr` → `readSource` → `pa
 - **Importøren** skal kunne lese alt generatoren lager, uten advarsler.
 - **Linjeskift** er LF i repoet (`.gitattributes`).
 
-## 14. Lisens og tredjepartsinnhold
+## 15. Lisens og tredjepartsinnhold
 
 Utvidelsen er lisensiert under GNU Affero General Public License, versjon 3 eller senere (AGPL-3.0-or-later), samme lisens som Zotero. Den fullstendige lisensteksten står i [LICENSE](../LICENSE).
 

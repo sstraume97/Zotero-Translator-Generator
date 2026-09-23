@@ -8,6 +8,20 @@ Nettleseren tillater ikke utvidelser å lese enkelte sider: nettleserens egne si
 
 I **Firefox** vises meldingen også første gang, fordi tilgang til nettsider må gis eksplisitt. Klikk **Gi tilgang til nettsider**.
 
+### Utvidelsen virker ikke etter en oppdatering
+
+Nettleseren leser ikke inn et nytt bygg av en utpakket utvidelse av seg selv. Gamle og nye filer kan da blandes, og panelet kan miste kontakten med siden. Gjør dette i rekkefølge:
+
+1. Kontroller at bygget er ferdig og uten feil (`npm run build:edge` eller tilsvarende).
+2. Åpne `edge://extensions` (eller `chrome://extensions`) og klikk **Last inn på nytt** (↻) på Zotero Translator Generator. Står det en rød **Feil**-knapp, klikk på den og noter meldingen.
+3. Kontroller at versjonsnummeret på utvidelsessiden stemmer med versjonen i `package.json` og øverst i [CHANGELOG.md](../CHANGELOG.md). Er det feil versjon, peker utvidelsen på en annen mappe enn den som ble bygget.
+4. Lukk sidepanelet og åpne det på nytt.
+5. Last inn nettsiden du arbeider med på nytt (F5).
+
+Versjonsnummeret vises også nederst i panelet. Står det fortsatt en eldre versjon der etter punkt 2–4, er den nye versjonen ikke lastet inn.
+
+I **Firefox** må en midlertidig utvidelse lastes inn på nytt fra `about:debugging` etter hvert bygg.
+
 ### Panelet viser ikke siden jeg står på
 
 Panelet følger den aktive fanen i samme vindu og oppdateres når du bytter fane eller når en side er ferdig lastet. Har siden endret seg uten ny sidelasting (enkelte nettsteder bytter innhold med JavaScript), kan du laste siden på nytt (F5).
