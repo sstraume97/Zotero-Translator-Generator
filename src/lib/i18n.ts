@@ -120,6 +120,7 @@ const en = {
   download: 'Download .js',
   showCode: 'Show code',
   hideCode: 'Hide code',
+  invalidRegex: 'These regular expressions are invalid, and the translator will fail when it reaches them:',
   install: 'Install: put the file in the “translators” folder of your Zotero data directory and restart Zotero, or paste it into Scaffold (Tools → Developer → Translator Editor) to test and save it.',
 
   openTitle: 'Open translator',
@@ -282,6 +283,7 @@ const nb: Strings = {
   download: 'Last ned .js',
   showCode: 'Vis kode',
   hideCode: 'Skjul kode',
+  invalidRegex: 'Disse regulære uttrykkene er ugyldige, og translatoren vil feile når den kommer til dem:',
   install: 'Installer: legg filen i mappen «translators» i Zoteros datamappe og start Zotero på nytt, eller lim den inn i Scaffold (Verktøy → Utvikler → Translator Editor) for å teste og lagre den.',
 
   openTitle: 'Åpne translator',

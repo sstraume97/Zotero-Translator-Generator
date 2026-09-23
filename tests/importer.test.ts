@@ -134,6 +134,18 @@ var testCases = [
     expect(reparsed.testCases).toEqual(result.parsed.testCases);
   });
 
+  it.each([
+    ["url.indexOf('/a/') != -1", '/a/'],
+    ["url.indexOf('/a/') > -1", '/a/'],
+    ["url.indexOf('/a/') >= 0", '/a/'],
+    ["url.indexOf('/a/') == -1", ''],
+  ])('reads %s as a URL condition only when it means "contains"', (cond, expected) => {
+    const file = `{"translatorID":"x","label":"X","translatorType":4}\nfunction detectWeb(doc, url) {\n\tif (${cond}) return 'book';\n\treturn false;\n}\n`;
+    const result = importTranslator(file);
+    expect(result.spec.detection.urlPattern).toBe(expected);
+    if (!expected) expect(result.warnings).toContain('detectCondition');
+  });
+
   it('reports syntax errors instead of throwing', () => {
     const result = importTranslator('{"translatorID":"x","label":"Broken","translatorType":4}\nfunction detectWeb( {');
     expect(result.warnings.some((w) => w.startsWith('syntaxError:'))).toBe(true);

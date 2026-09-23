@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Evaluation } from '@/lib/evaluate';
-import { fileName, type TestCase } from '@/lib/generator';
+import { fileName, invalidPatterns, type TestCase } from '@/lib/generator';
 import { describeWarnings, t } from '@/lib/i18n';
 import { importTranslator } from '@/lib/importer';
 import type { PageInfo, PickMode, PickedElement } from '@/lib/messages';
@@ -547,8 +547,16 @@ function CodeSection(props: { project: Project; itemFields: string[]; updateProj
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const invalid = invalidPatterns(project.spec);
+
   return (
     <Section title={t.secCode} open>
+      {invalid.length > 0 && (
+        <div class="banner warn inline">
+          <p>{t.invalidRegex}</p>
+          <ul>{invalid.map((p) => <li class="mono">{p}</li>)}</ul>
+        </div>
+      )}
       {project.original && (
         <div class="radios">
           <label class="check">

@@ -511,7 +511,13 @@ function analyzeDetect(fn: Node, spec: TranslatorSpec, unknown: (k: string) => v
           else unknown('detectCondition');
           continue;
         }
-        if (call.type === 'BinaryExpression' && methodCall(call.left) === 'indexOf' && isIdent(call.left.callee.object, 'url')) {
+        // url.indexOf('x') != -1 / > -1 / >= 0 – only comparisons meaning "contains"
+        const contains =
+          call.type === 'BinaryExpression' &&
+          ((['!=', '!=='].includes(call.operator) && call.right.type === 'UnaryExpression' && call.right.operator === '-' && call.right.argument.value === 1) ||
+            (call.operator === '>' && call.right.type === 'UnaryExpression' && call.right.operator === '-' && call.right.argument.value === 1) ||
+            (call.operator === '>=' && call.right.type === 'Literal' && call.right.value === 0));
+        if (contains && methodCall(call.left) === 'indexOf' && isIdent(call.left.callee.object, 'url')) {
           const s = str(call.left.arguments[0]);
           if (s !== null) {
             spec.detection.urlPattern = escapeRegex(s);

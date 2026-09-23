@@ -104,6 +104,7 @@ button.close { border: none; background: none; font-size: 18px; padding: 0 4px; 
 .banner.ok { background: var(--ok-bg); }
 .banner.picking { background: var(--accent); color: var(--accent-fg); position: sticky; top: 44px; z-index: 4; }
 .banner.picking button { background: transparent; color: inherit; border-color: currentColor; }
+.banner.inline { margin: 0; }
 .banner .close { position: absolute; top: 4px; right: 6px; }
 
 .section { border-bottom: 1px solid var(--border); }

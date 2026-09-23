@@ -19,9 +19,34 @@ export function q(s: string): string {
   return `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '\\r')}'`;
 }
 
-/** JS regex literal; `new RegExp(...).source` escapes forward slashes for us. */
+export function isValidRegex(pattern: string): boolean {
+  try {
+    new RegExp(pattern);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * JS regex literal; `new RegExp(...).source` escapes forward slashes for us.
+ * An invalid pattern (e.g. while the user is still typing) becomes `new RegExp('…')`,
+ * so generating never throws; the panel reports it via `invalidPatterns()`.
+ */
 export function re(pattern: string, flags = ''): string {
+  if (!isValidRegex(pattern)) return `new RegExp(${q(pattern)}${flags ? `, ${q(flags)}` : ''})`;
   return `/${new RegExp(pattern).source}/${flags}`;
+}
+
+/** All regex patterns in the spec that don't compile. */
+export function invalidPatterns(spec: TranslatorSpec): string[] {
+  const patterns = [
+    spec.meta.target,
+    spec.detection.urlPattern,
+    ...spec.creators.map((c) => c.split),
+    ...spec.fields.flatMap((f) => f.transforms.map((t) => ('pattern' in t ? t.pattern : ''))),
+  ];
+  return [...new Set(patterns.filter((p) => p && !isValidRegex(p)))];
 }
 
 /** Zotero's `lastUpdated` format: `YYYY-MM-DD HH:MM:SS` (UTC). */
@@ -32,6 +57,7 @@ export function formatZoteroDate(date = new Date()): string {
 }
 
 function captureGroupCount(pattern: string): number {
+  if (!isValidRegex(pattern)) return 0;
   return new RegExp(`${pattern}|`).exec('')!.length - 1;
 }
 
@@ -172,7 +198,10 @@ function indent(lines: string[], depth: number): string[] {
 /** The body lines shared by the EM handler and the plain scrape function. */
 function itemLines(spec: TranslatorSpec, em: boolean, itemFields: Set<string>): string[] {
   const lines: string[] = [];
-  const fields = spec.fields.filter((f) => itemFields.has(f.field) || f.field === 'url');
+  // Like the preview, the first mapping of a field wins; a second one would also redeclare its variable
+  const fields = spec.fields.filter(
+    (f, i, all) => (itemFields.has(f.field) || f.field === 'url') && all.findIndex((o) => o.field === f.field) === i,
+  );
 
   for (const f of fields) lines.push(...fieldLines(f, em));
   if (!em && !fields.some((f) => f.field === 'url') && itemFields.has('url')) {

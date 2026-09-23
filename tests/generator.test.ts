@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { uid } from '../src/lib/model';
 import { LIST, NOW, PAGE, reportSpec } from './specs';
-import { generateTranslator, fileName } from '../src/lib/generator';
+import { generateTranslator, fileName, invalidPatterns } from '../src/lib/generator';
 import { evaluate } from '../src/lib/evaluate';
 import { fieldsFor } from '../src/lib/schema';
 import { parseTranslatorFile } from '../src/lib/translatorFile';
@@ -133,9 +133,41 @@ describe('generateTranslator', () => {
     expect(preview.date).toBe('2024.03.12');
   });
 
+  it('uses the first mapping when a field is mapped twice, like the preview', async () => {
+    const spec = reportSpec();
+    spec.useEM = true;
+    spec.fields.push({ id: uid(), field: 'title', source: { kind: 'constant', value: 'Second' }, transforms: [] });
+    const doc = loadDoc('report.html', PAGE);
+    const file = generateTranslator(spec, { itemFields: fieldsFor('report'), now: NOW });
+    const scrape = file.slice(file.indexOf('async function scrape'));
+    expect(scrape.match(/let title =/g)).toHaveLength(1);
+    const { items } = await runTranslator(file, doc, PAGE);
+    expect(items[0].title).toBe('Veileder om autisme');
+    expect(evaluate(spec, doc, PAGE, new Set(fieldsFor('report'))).item.title).toBe('Veileder om autisme');
+  });
+
   it('makes safe file names', () => {
     const spec = reportSpec();
     spec.meta.label = 'Foo: Bar/Baz';
     expect(fileName(spec)).toBe('Foo_ Bar_Baz.js');
+  });
+});
+
+describe('invalid regular expressions', () => {
+  it('never throw while generating and are reported', () => {
+    const spec = reportSpec();
+    spec.detection.urlPattern = '/rapporter/(';
+    spec.creators[1].split = '[';
+    spec.fields[3].transforms = [{ kind: 'regex', pattern: 'IS-(\d+' }];
+    const file = generateTranslator(spec, { itemFields: fieldsFor('report'), now: NOW });
+    expect(file).toContain("new RegExp('/rapporter/(').test(url)");
+    expect(file).toContain("new RegExp('[', 'i')");
+    expect(invalidPatterns(spec)).toEqual(['/rapporter/(', '[', 'IS-(\d+']);
+    expect(invalidPatterns(reportSpec())).toEqual([]);
+    // The preview reports the transform error on the field instead of throwing
+    const doc = loadDoc('report.html', PAGE);
+    const ev = evaluate(spec, doc, PAGE, new Set(fieldsFor('report')));
+    expect(ev.fields[3].error).toBeTruthy();
+    expect(ev.detected).toBe(false);
   });
 });
