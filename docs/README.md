@@ -25,4 +25,5 @@ Dokumentasjonen bruker disse begrepene konsekvent:
 - **Innstillinger (spec):** alt som stilles inn i sidepanelet. Innstillingene lagres som et prosjekt, og koden genereres fra dem.
 - **Embedded Metadata (EM):** Zoteros generelle translator som leser standardiserte metatagger (Highwire Press, Dublin Core, OpenGraph, COinS m.m.). En translator kan bygge på EM og bare overstyre enkelte felt.
 - **Typeregel:** en regel som bestemmer elementtypen for sider av en bestemt dokumenttype (f.eks. NOU → Bok). Innstillinger kan begrenses til bestemte regler med «Gjelder for».
+- **Zoteros motor:** Zoteros egen kode for å kjøre translatorer ([zotero/translate](https://github.com/zotero/translate) med [zotero/utilities](https://github.com/zotero/utilities)). Fra versjon 0.4.0 følger den med utvidelsen og brukes til forhåndsvisning og testkjøring i Edge og Chrome.
 - **Scaffold:** Zoteros innebygde translator-editor (*Verktøy → Utvikler → Translator Editor*), brukt til å teste og kjøre testcaser.

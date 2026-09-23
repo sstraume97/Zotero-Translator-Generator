@@ -5,7 +5,7 @@
 // of the translator spec against the current page.
 
 import { evaluate } from '@/lib/evaluate';
-import type { ContentToPanel, PageInfo, PanelToContent, PickMode } from '@/lib/messages';
+import type { ContentToPanel, PageHtml, PageInfo, PanelToContent, PickMode } from '@/lib/messages';
 import { candidates, looksLikeEMSource, metaTags } from '@/lib/selector';
 
 const VALUE_ATTRIBUTES = ['href', 'src', 'content', 'datetime', 'title', 'alt', 'value', 'data-doi', 'data-date', 'aria-label'];
@@ -45,6 +45,15 @@ export default defineContentScript({
             sendResponse({ error: String((e as Error).message ?? e) });
           }
           return;
+        case 'pageHtml': {
+          // Without the picker's overlay
+          const root = document.documentElement.cloneNode(true) as HTMLElement;
+          root.querySelector('#ztg-overlay-host')?.remove();
+          const doctype = document.doctype ? `<!DOCTYPE ${document.doctype.name}>` : '';
+          const page: PageHtml = { url: location.href, html: doctype + root.outerHTML };
+          sendResponse(page);
+          return;
+        }
         case 'pageInfo': {
           const meta = metaTags(document);
           const info: PageInfo = {

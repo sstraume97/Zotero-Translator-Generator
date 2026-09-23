@@ -46,11 +46,17 @@ export async function zoteroTranslators(url?: string): Promise<TranslatorInfo[]>
   return list.filter((t) => t.translatorType & 4);
 }
 
-export async function zoteroTranslatorCode(translator: TranslatorInfo): Promise<string> {
+/**
+ * A translator's code from Zotero. Zotero may return it without its JSON header; with
+ * `restoreHeader` the header is rebuilt from the metadata, otherwise null is returned.
+ */
+export async function zoteroTranslatorCode(translator: TranslatorInfo, restoreHeader: false): Promise<string | null>;
+export async function zoteroTranslatorCode(translator: TranslatorInfo, restoreHeader?: true): Promise<string>;
+export async function zoteroTranslatorCode(translator: TranslatorInfo, restoreHeader = true): Promise<string | null> {
   const res = await zotero('getTranslatorCode', { translatorID: translator.translatorID }, 15000);
   const code = await res.text();
-  // Zotero may return the code without its JSON header; restore it from the metadata
   if (/^\s*{/.test(code)) return code;
+  if (!restoreHeader) return null;
   const header = {
     translatorID: translator.translatorID,
     label: translator.label,

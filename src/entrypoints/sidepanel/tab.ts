@@ -3,7 +3,7 @@
 
 // Talking to the content script in the active tab.
 
-import type { ContentToPanel, EvaluateResponse, PageInfo, PanelToContent, PickMode, PickedElement } from '@/lib/messages';
+import type { ContentToPanel, EvaluateResponse, PageHtml, PageInfo, PanelToContent, PickMode, PickedElement } from '@/lib/messages';
 import type { TranslatorSpec } from '@/lib/model';
 
 const isOwnPage = (url?: string) => !!url?.startsWith(browser.runtime.getURL('/'));
@@ -41,6 +41,14 @@ export async function ensureContent(tabId: number): Promise<boolean> {
 export async function pageInfo(tabId: number): Promise<PageInfo | null> {
   try {
     return await sendTo<PageInfo>(tabId, { type: 'pageInfo' });
+  } catch {
+    return null;
+  }
+}
+
+export async function pageHtml(tabId: number): Promise<PageHtml | null> {
+  try {
+    return await sendTo<PageHtml>(tabId, { type: 'pageHtml' });
   } catch {
     return null;
   }
@@ -87,4 +95,26 @@ export function cancelPick(tabId: number | undefined) {
     pending = null;
   }
   if (tabId !== undefined) sendTo(tabId, { type: 'cancelPick' }).catch(() => {});
+}
+
+/**
+ * Opens `url` in a background tab, waits until it has loaded plus `seconds` for
+ * scripts, and returns the page as it is then (test cases with `defer`).
+ */
+export async function loadInTab(url: string, seconds: number): Promise<PageHtml> {
+  const tab = await browser.tabs.create({ url, active: false });
+  try {
+    const deadline = Date.now() + 30000;
+    while ((await browser.tabs.get(tab.id!)).status !== 'complete') {
+      if (Date.now() > deadline) throw new Error('Timed out');
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    await new Promise((r) => setTimeout(r, seconds * 1000));
+    if (!(await ensureContent(tab.id!))) throw new Error('No access to the page');
+    const page = await pageHtml(tab.id!);
+    if (!page) throw new Error('No access to the page');
+    return page;
+  } finally {
+    browser.tabs.remove(tab.id!).catch(() => {});
+  }
 }

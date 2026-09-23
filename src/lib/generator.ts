@@ -607,6 +607,10 @@ ${T}***** END LICENSE BLOCK *****
 export interface TestCase {
   type: 'web';
   url: string;
+  /** Wait for the page to finish loading (seconds, or true for Zotero's default) */
+  defer?: boolean | number;
+  /** Only when detectWeb returns something else than the first item's type */
+  detectedItemType?: string | boolean;
   items: PreviewItem[] | 'multiple';
 }
 

@@ -6,6 +6,25 @@ Formatet følger [Keep a Changelog](https://keepachangelog.com/no/1.1.0/), og ve
 
 ## [Ikke utgitt]
 
+## [0.4.0] – 2026-09-23
+
+Forhåndsvisning og testing med Zoteros egen motor.
+
+### Lagt til
+
+- **Zoteros motor:** i Edge og Chrome kjøres translatorfilen med Zoteros egen oversettelsesarkitektur ([zotero/translate](https://github.com/zotero/translate) og [zotero/utilities](https://github.com/zotero/utilities)). Forhåndsvisningen viser dermed det Zotero ville lagret, med felt fra Embedded Metadata, `libraryCatalog`, `shortTitle`, Zoteros egne hjelpefunksjoner og feil som «No title specified for item». Motoren kjører også den opprinnelige koden i «behold koden»-modus, også i håndskrevne translatorer med egne hjelpefunksjoner.
+- **Nøyaktige testcaser:** *Legg til denne siden som test* bruker resultatet fra motoren, renset slik Scaffold gjør.
+- **Kjør alle tester:** henter hver testside og sammenligner med forventet resultat etter reglene i Zoteros testkjører, med diff og knappen *Bruk det nye resultatet*.
+- **Vent på skript** (`defer`) per test: siden lastes i en bakgrunnsfane før translatoren kjøres.
+- **Selektorsjekk:** en tabell med antall treff for hver selektor på hver testside.
+- Feilsøkingslogg (`Z.debug()`) og varsel når target ikke passer med adressen.
+- `npm run update-engine` henter Zoteros motor på nytt; `npm run lint-examples` og en CI-jobb kjører zotero/translators' ESLint-oppsett på eksemplene.
+
+### Endret
+
+- Firefox har ikke sandkassesider for utvidelser og bruker fortsatt den omtrentlige forhåndsvisningen. Motoren er ikke med i Firefox-bygget.
+- Forhåndsvisning og testcaser har flyttet til `sidepanel/testing.tsx`; eksempeloppsettene i testene ligger i `tests/exampleSpecs.ts`.
+
 ## [0.3.0] – 2026-09-23
 
 Bygd på translatorene for Regjeringen.no, Stortinget og Lovdata, som bruker flere dokumenttyper og flere vedlegg.
@@ -62,7 +81,8 @@ Første versjon.
 - Åpning av eksisterende translatorer fra fil, fra Zotero på maskinen og fra zotero/translators på GitHub, med innbakte innstillinger og modusen «behold den opprinnelige koden».
 - Lagring av prosjekter i utvidelsen.
 
-[Ikke utgitt]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.3.0...HEAD
+[Ikke utgitt]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sstraume97/Zotero-Translator-Generator/releases/tag/v0.1.0

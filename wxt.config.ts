@@ -22,6 +22,10 @@ export default defineConfig({
     action: {
       default_title: 'Zotero Translator Generator',
     },
+    // The engine page runs translators with Zotero's own code, which evaluates them;
+    // only sandbox pages may do that in MV3. Firefox has no sandbox pages, so the
+    // panel falls back to its own approximate preview there.
+    ...(browser === 'firefox' ? {} : { sandbox: { pages: ['engine.html'] } }),
     ...(browser === 'firefox'
       ? {
           browser_specific_settings: {
@@ -34,5 +38,13 @@ export default defineConfig({
         }
       : {}),
   }),
+  hooks: {
+    // Firefox cannot run the engine page (no sandbox pages), so its files are left out
+    'build:publicAssets': (wxt, files) => {
+      if (wxt.config.browser !== 'firefox') return;
+      const keep = files.filter((f) => !/^engine(\.html$|[/\\])/.test(f.relativeDest));
+      files.splice(0, files.length, ...keep);
+    },
+  },
   // JSX (Preact) is configured in tsconfig.json, which Vite's oxc transformer reads
 });

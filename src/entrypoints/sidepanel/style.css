@@ -13,6 +13,7 @@
   --good: #2b7a3d;
   --bad: #b3261e;
   --warn-bg: #fff4e0;
+  --warn: #9a5b00;
   --ok-bg: #e9f5ec;
   --info: #2e7dd7;
   color-scheme: light dark;
@@ -30,6 +31,7 @@
     --good: #6cc47f;
     --bad: #ff8a80;
     --warn-bg: #3a2f1c;
+    --warn: #f0b25a;
     --ok-bg: #1f3325;
     --info: #6aa8f0;
   }
@@ -213,10 +215,8 @@ table.preview th { text-align: left; font-weight: 500; color: var(--fg-muted); p
 table.preview td { padding: 3px 0; word-break: break-word; }
 table.preview tr + tr > * { border-top: 1px solid var(--border); }
 
-ul.results, ul.tests, ul.pick-list { margin: 0; padding: 0; list-style: none; }
+ul.results, ul.pick-list, ul.plain { margin: 0; padding: 0; list-style: none; }
 ul.results li { padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ul.tests li { display: flex; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--border); }
-ul.tests .url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 ul.pick-list li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border); }
 ul.pick-list li.current strong { color: var(--accent); }
 
@@ -258,3 +258,42 @@ pre.code {
 .dialog h3 { margin: 8px 0 0; font-size: 13px; }
 .file-button { display: inline-block; padding: 6px 10px; border: 1px dashed var(--border); border-radius: 4px; cursor: pointer; text-align: center; }
 .file-button input { display: none; }
+
+/* Preview from Zotero's engine */
+.stale { opacity: 0.55; }
+details.log { margin-top: 6px; }
+details.log summary, details.robust summary, .test-result summary { cursor: pointer; color: var(--fg-muted); font-size: 12px; }
+details.log pre, pre.diff {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  max-height: 260px;
+  overflow: auto;
+  background: var(--bg-soft);
+  border-radius: 6px;
+  font: 11px/1.4 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+pre.diff .del { color: var(--bad); }
+pre.diff .ins { color: var(--good); }
+
+/* Test cases */
+ol.tests { margin: 0 0 8px; padding-left: 20px; }
+ol.tests > li { padding: 4px 0; border-bottom: 1px solid var(--border); }
+.test-row { display: flex; gap: 6px; align-items: center; }
+.test-row .url { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.test-result { margin: 4px 0 0; font-size: 12px; }
+.test-result p { margin: 0 0 4px; }
+.test-result.ok { color: var(--good); }
+.test-result.fail > p { color: var(--bad); }
+
+/* Selector check */
+details.robust { margin-top: 10px; }
+.table-scroll { overflow-x: auto; }
+details.robust table { border-collapse: collapse; font-size: 12px; }
+details.robust th, details.robust td { padding: 3px 6px; border-bottom: 1px solid var(--border); text-align: center; }
+details.robust tbody th { text-align: left; font-weight: 500; max-width: 180px; }
+details.robust .sel { display: block; color: var(--fg-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+details.robust td.zero { color: var(--bad); font-weight: 600; }
+details.robust td.many { color: var(--warn); }
+details.robust td.na { color: var(--fg-muted); }

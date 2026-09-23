@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
+// Copies Zotero's translation architecture into public/engine/zotero/, where the
+// engine page (public/engine.html) loads it, and the test comparison from Zotero's
+// translator tester into src/vendor/zotero/, where src/entrypoints/engine-main.ts
+// bundles it. The files are Zotero's own code,
+// licensed under AGPL-3.0-or-later like this extension, and are not modified.
+//
+//   - zotero/translate (with its zotero/utilities submodule)
+//   - Embedded Metadata and RDF from zotero/translators, which generated
+//     translators with "Build on Embedded Metadata" depend on
+//
+// Usage:
+//   node scripts/update-engine.mjs                      clone the latest versions
+//   node scripts/update-engine.mjs <translate> <translators> [schema.json]
+//                                                        use local checkouts
+//
+// The schema is the latest from zotero/zotero-schema (the same as scripts/update-schema.mjs
+// uses), not the older one pinned in zotero/translate's submodule.
+
+import { execFileSync } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const OUT = new URL('../public/engine/zotero/', import.meta.url);
+const VENDOR = new URL('../src/vendor/zotero/', import.meta.url);
+
+// Load order matters: this is the order from zotero/translate's example/index.html
+export const SCRIPTS = [
+  'src/zotero.js',
+  'src/promise.js',
+  'modules/utilities/openurl.js',
+  'modules/utilities/date.js',
+  'modules/utilities/xregexp-all.js',
+  'modules/utilities/xregexp-unicode-zotero.js',
+  'modules/utilities/utilities.js',
+  'modules/utilities/utilities_item.js',
+  'modules/utilities/schema.js',
+  'modules/utilities/resource/zoteroTypeSchemaData.js',
+  'modules/utilities/cachedTypes.js',
+  'src/utilities_translate.js',
+  'src/debug.js',
+  'src/http.js',
+  'src/translator.js',
+  'src/translators.js',
+  'src/repo.js',
+  'src/translation/translate.js',
+  'src/translation/sandboxManager.js',
+  'src/translation/translate_item.js',
+  'src/tlds.js',
+  'src/proxy.js',
+  'src/rdf/init.js',
+  'src/rdf/uri.js',
+  'src/rdf/term.js',
+  'src/rdf/identity.js',
+  'src/rdf/n3parser.js',
+  'src/rdf/rdfparser.js',
+  'src/rdf/serialize.js',
+];
+
+const MODULES = ['testTranslators/test.mjs', 'testTranslators/diff.mjs'];
+const TRANSLATORS = ['Embedded Metadata.js', 'RDF.js'];
+
+const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf-8' }).trim();
+
+const SCHEMA_URL = 'https://raw.githubusercontent.com/zotero/zotero-schema/master/schema.json';
+
+let [translate, translators, schemaPath] = process.argv.slice(2);
+let tmp;
+if (!translate || !translators) {
+  tmp = await mkdtemp(join(tmpdir(), 'ztg-engine-'));
+  translate = join(tmp, 'translate');
+  translators = join(tmp, 'translators');
+  execFileSync('git', ['clone', '--depth', '1', '--recurse-submodules', '--shallow-submodules', 'https://github.com/zotero/translate.git', translate], { stdio: 'inherit' });
+  execFileSync('git', ['clone', '--depth', '1', '--filter=blob:none', '--sparse', 'https://github.com/zotero/translators.git', translators], { stdio: 'inherit' });
+}
+
+await rm(OUT, { recursive: true, force: true });
+for (const file of [...SCRIPTS, 'COPYING']) {
+  await mkdir(new URL(file.replace(/[^/]+$/, ''), OUT), { recursive: true });
+  await cp(join(translate, file), new URL(file, OUT));
+}
+await rm(VENDOR, { recursive: true, force: true });
+await mkdir(VENDOR, { recursive: true });
+for (const file of [...MODULES, 'COPYING']) {
+  await cp(join(translate, file), new URL(file.replace(/^.*\//, ''), VENDOR));
+}
+
+// Data the engine needs at start-up, as a script: the engine page is sandboxed and
+// cannot fetch() extension files. The schema keeps only the English locale, which
+// is the only one the engine uses.
+const schema = schemaPath
+  ? JSON.parse(await readFile(schemaPath, 'utf-8'))
+  : await (await fetch(SCHEMA_URL)).json();
+schema.locales = { 'en-US': schema.locales['en-US'] };
+const dateFormats = JSON.parse(await readFile(join(translate, 'modules/utilities/resource/dateFormats.json'), 'utf-8'));
+const bundled = {};
+for (const file of TRANSLATORS) {
+  const code = (await readFile(join(translators, file), 'utf-8')).replace(/\r\n/g, '\n');
+  bundled[JSON.parse(code.match(/^\s*{[\s\S]*?}\s*?[\r\n]/)[0]).translatorID] = code;
+}
+const versions = {
+  'zotero/translate': git(translate, 'rev-parse', 'HEAD'),
+  'zotero/utilities': git(join(translate, 'modules/utilities'), 'rev-parse', 'HEAD'),
+  'zotero/translators': git(translators, 'rev-parse', 'HEAD'),
+  schemaVersion: schema.version,
+};
+await writeFile(new URL('VERSIONS.json', OUT), JSON.stringify(versions, null, 2) + '\n');
+await writeFile(
+  new URL('data.js', OUT),
+  [
+    '// Generated by scripts/update-engine.mjs from zotero/zotero-schema, zotero/utilities',
+    `// and zotero/translators (${TRANSLATORS.join(', ')}); see VERSIONS.json`,
+    `var ZOTERO_SCHEMA = ${JSON.stringify(schema)};`,
+    `var ZOTERO_DATE_FORMATS = ${JSON.stringify(dateFormats)};`,
+    `var ZOTERO_BUNDLED_TRANSLATORS = ${JSON.stringify(bundled)};`,
+    `var ZOTERO_VERSIONS = ${JSON.stringify(versions)};`,
+    '',
+  ].join('\n'),
+);
+
+if (tmp) await rm(tmp, { recursive: true, force: true });
+console.log(`Copied Zotero's translation engine (translate ${versions['zotero/translate'].slice(0, 7)}, schema ${schema.version})`);

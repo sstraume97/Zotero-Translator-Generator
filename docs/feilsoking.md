@@ -57,7 +57,7 @@ Elementet inneholder mer enn verdien (f.eks. «Publisert: 12. mars 2024»). Velg
 
 ### Datoen blir ikke gjort om til ISO
 
-Forhåndsvisningen forstår vanlige norske og engelske formater (`12.03.2024`, `12. mars 2024`, `March 12, 2024`, `2024-03-12`, `mars 2024`, `2024`). Zotero forstår flere formater enn forhåndsvisningen. Forstår Zotero heller ikke datoen, lagres den opprinnelige teksten, og Zotero forsøker å tolke den ved lagring. Kontroller resultatet i Scaffold.
+I Edge og Chrome viser forhåndsvisningen hva Zoteros egen `ZU.strToISO` gir. Står datoen uendret der, forstår heller ikke Zotero formatet. Bruk da *Hent ut (regex)* før *Dato → ISO* for å skille ut datoen, eller *Erstatt (regex)* for å skrive den om. Den omtrentlige forhåndsvisningen i Firefox forstår vanlige norske og engelske formater (`12.03.2024`, `12. mars 2024`, `March 12, 2024`, `2024-03-12`, `mars 2024`, `2024`), men færre enn Zotero.
 
 ### Navnene deles feil
 
@@ -91,13 +91,26 @@ Feltet finnes ikke for den valgte elementtypen, typisk etter at elementtypen er 
 
 ### Forhåndsvisningen er riktig, men Zotero lagrer noe annet
 
-- Forhåndsvisningen bruker forenklede utgaver av Zoteros hjelpefunksjoner (se [Brukerveiledning](brukerveiledning.md#58-forhåndsvisning)). Kjør translatoren i Scaffold for å se det eksakte resultatet.
+- I Firefox bruker forhåndsvisningen forenklede utgaver av Zoteros hjelpefunksjoner (se [Brukerveiledning](brukerveiledning.md#58-forhåndsvisning)). Kjør translatoren i Edge, Chrome eller Scaffold for å se det eksakte resultatet.
+- Siden er annerledes når Zotero lagrer den. Forhåndsvisningen bruker siden slik den ser ut i fanen; *Kjør alle tester* henter den på nytt uten JavaScript. Gir testen et annet resultat enn forhåndsvisningen, bygger nettstedet innholdet med JavaScript; slå på *Vent på skript* for testen.
 - En annen translator kan ha vunnet. Kontroller at target passer (✓ under *Target*), og at prioriteten er lavere (et lavere tall) enn konkurrerende translatorer. Zotero Connector-ikonet viser hvilken translator som brukes når du holder musen over det.
 - Filen er ikke lastet inn. Kontroller at den ligger i `translators`-mappen, og start Zotero på nytt.
 
 ### Forhåndsvisningen er riktig, men listesider gir tomme elementer
 
 På listesider henter translatoren hver valgte side på nytt (`requestDocument`) og får da den statiske HTML-en fra serveren. Nettsteder som bygger innholdet med JavaScript etter at siden er lastet, har ikke metadataene i denne HTML-en, selv om de er synlige i nettleseren. Kontroller ved å se sidekilden (Ctrl+U). Står metadataene ikke der, må translatoren bruke nettstedets API, og det må gjøres i kode. Metatagger i `<head>` finnes nesten alltid i den statiske HTML-en; det er ett argument for å bruke dem (eller Embedded Metadata) der det er mulig.
+
+### «Feil: No title specified for item»
+
+Zotero lagrer ikke elementer uten tittel. Tittelfeltet (eller `caseName`, `nameOfAct` o.l. for typen) er tomt på denne siden. Se hvilken selektor som gir 0 treff, og legg eventuelt til en reservekilde (**+ hvis tom, bruk …**).
+
+### Forhåndsvisningen står på «Starter Zoteros motor …» eller viser «The engine did not start»
+
+Motoren startes i en skjult side når panelet åpnes, og bruker vanligvis under ett sekund. Last inn utvidelsen på nytt i `edge://extensions` eller `chrome://extensions`, og lukk og åpne panelet. Vedvarer feilen, se konsollen for sidepanelet (høyreklikk i panelet → *Inspiser*).
+
+### En test feiler med «Kunne ikke hente siden»
+
+Adressen gir en feilkode, krever innlogging, eller nettstedet blokkerer automatiske forespørsler. Åpne adressen i en fane for å se hva som skjer. Sider bak innlogging kan testes når du er logget inn i nettleseren, fordi forespørslene sendes med nettleserens informasjonskapsler.
 
 ### Translatoren ble borte eller endret seg etter en stund
 

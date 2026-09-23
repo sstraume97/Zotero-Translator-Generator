@@ -414,18 +414,28 @@ Når både URL-mønster og element er satt, må begge være oppfylt.
 
 ### 5.8 Forhåndsvisning
 
-Viser elementet slik translatoren ville laget det fra siden du står på: elementtype, alle felt med verdi, personer, emneord og vedlegg. Forhåndsvisningen oppdateres automatisk når innstillingene endres, når du bytter fane og når siden lastes på nytt.
+Viser resultatet av translatoren på siden du står på. I Edge og Chrome kjøres selve translatorfilen, slik den lastes ned, med Zoteros egen oversettelsesmotor ([zotero/translate](https://github.com/zotero/translate) og [zotero/utilities](https://github.com/zotero/utilities)). Resultatet er derfor det samme som Zotero ville lagret, med to forskjeller: vedlegg lastes ikke ned, og `accessDate` (dato for tilgang) er fjernet, slik Zoteros testkjører også gjør. Forhåndsvisningen oppdateres automatisk når innstillingene endres, når du bytter fane og når siden lastes på nytt.
+
+Motoren gir mer enn den omtrentlige forhåndsvisningen i tidligere versjoner:
+
+- Felt fra Embedded Metadata (EM) vises, sammen med dine egne.
+- Zoteros egen behandling er med: `libraryCatalog` (katalog), `shortTitle` (kort tittel) laget fra tittelen, fjerning av felt som ikke finnes for elementtypen, og Zoteros egne utgaver av hjelpefunksjonene (datotolking, navnedeling, DOI/ISBN-rensing).
+- Feil som stopper lagringen i Zotero, vises som en oransje melding, f.eks. «No title specified for item» når tittelen mangler.
+- Med **Behold den opprinnelige koden** vises resultatet av den opprinnelige koden, også for håndskrevne translatorer med egne hjelpefunksjoner.
+
+Meldinger over resultatet:
+
+| Melding | Betydning |
+|---|---|
+| **Målet (target) passer ikke med denne adressen …** | Zotero tilbyr bare translatoren på adresser som passer med *Target* (se [5.1](#51-translator)). Resultatet vises likevel, så du kan arbeide videre. |
+| **detectWeb gjenkjenner ikke denne siden.** | Siden oppfyller ikke betingelsene under *Gjenkjenning* eller typereglene. |
+| **Listeside med *n* treff …** | Siden er en liste- eller søkeside. Panelet viser treffene; i Zotero velger brukeren blant dem. |
+| **Feil: …** | Translatoren eller Zotero stoppet med en feil. Meldingen kommer fra Zotero og er på engelsk. |
+| **Feilsøkingslogg (*n*)** | Meldinger translatoren skriver med `Z.debug()`, og advarsler fra motoren. Klikk for å vise. |
 
 Med typeregler gjelder forhåndsvisningen typen siden du står på, og merket i *Elementtype og grunnlag* viser hvilken regel som traff. Bytt til en side av en annen type for å kontrollere den.
 
-Forhåndsvisningen er omtrentlig:
-
-- Den bruker forenklede utgaver av Zoteros hjelpefunksjoner (datotolking, navnedeling, DOI/ISBN-rensing). Uvanlige datoformater og navn kan gi et annet resultat i Zotero.
-- Med Embedded Metadata vises bare dine egne felt, ikke det EM ville ha funnet.
-- `libraryCatalog` (katalog) vises med translatorens navn, fordi Zotero fyller dette feltet inn selv etter lagring (unntatt for elementtypen Nettside).
-- `accessDate` (dato for tilgang) settes av Zotero ved lagring og vises ikke.
-
-Testing i Scaffold gir det eksakte resultatet (se [kapittel 7](#7-installere-og-teste-translatoren-i-zotero)).
+**Firefox** har ikke sandkassesider for utvidelser, og motoren trenger en slik side for å kjøre translatorkode. Der vises i stedet utvidelsens egen, omtrentlige forhåndsvisning av innstillingene, med merknaden «Omtrentlig». Den bruker forenklede hjelpefunksjoner, viser ikke felt fra EM og kan ikke vise resultatet av den opprinnelige koden i «behold»-modus.
 
 ### 5.9 Testcaser
 
@@ -433,13 +443,47 @@ Testcaser er eksempelsider med forventet resultat. De lagres nederst i translato
 
 | Handling | Virkning |
 |---|---|
-| **Legg til denne siden som test** | Legger til siden du står på, med forhåndsvisningen som forventet resultat. Er siden en listeside, lagres forventet resultat som «multiple». Knappen er grå når siden ikke gjenkjennes. |
+| **Legg til denne siden som test** | Legger til siden du står på, med resultatet fra forhåndsvisningen som forventet resultat, renset slik Scaffold gjør. Er siden en listeside, lagres forventet resultat som «multiple». Knappen er grå når siden ikke gjenkjennes eller ikke gir noe element. |
 | **Oppdater testen for denne siden** | Vises i stedet når siden allerede har en test, og erstatter det forventede resultatet. |
+| **Vent på skript** | For sider som bygger innholdet med JavaScript. Testen får `defer: true`, og *Kjør alle tester* åpner siden i en bakgrunnsfane og venter fem sekunder før translatoren kjøres. |
 | × | Fjerner testen. |
+| **Kjør alle tester** | Kjører translatoren på hver testside og sammenligner med forventet resultat, se under. |
 
-Listen viser adresse og type (*1 element(er)* eller *listeside*). Testcaser fra en translator som er åpnet, beholdes og vises i listen.
+Testcaser fra en translator som er åpnet, beholdes og vises i listen.
 
-Siden forhåndsvisningen er omtrentlig, bør testene kjøres og eventuelt oppdateres i Scaffold før en translator sendes inn. Med Embedded Metadata er det forventede resultatet alltid ufullstendig, og panelet minner om dette.
+#### Kjør alle tester
+
+Hver testside hentes på nytt med en vanlig HTTP-forespørsel, slik Zoteros egen testkjører gjør, og translatoren kjøres med Zoteros motor. Resultatet sammenlignes etter de samme reglene som i Zotero: felt som ikke gjelder for elementtypen, `accessDate` og adressene til vedlegg tas ikke med, emneord sorteres, og forskjeller som bare gjelder mellomrom, regnes ikke som avvik. På listesider oversettes de tre første treffene, men bare «multiple» sammenlignes.
+
+Under hver test vises resultatet:
+
+| Resultat | Betydning |
+|---|---|
+| ✓ **OK** | Resultatet er som forventet. |
+| ✗ **Ikke gjenkjent** | `detectWeb` gjenkjente ikke siden. |
+| ✗ **Gjenkjent som en annen type** | `detectWeb` ga en annen elementtype enn testen forventer. |
+| ✗ **Ingen elementer** | Translatoren lagret ikke noe, ofte fordi den stoppet med en feil (vises etter tankestreken). |
+| ✗ **Resultatet avviker** | Elementet er lagret, men ett eller flere felt er annerledes. |
+| **Kunne ikke hente siden: …** | Siden kunne ikke lastes, f.eks. fordi adressen er borte eller nettet er nede. |
+
+Ved avvik viser **Forskjeller** en linje-for-linje-sammenligning slik Scaffold viser den: linjer med − er forventet resultat, linjer med + er resultatet nå. **Bruk det nye resultatet** erstatter det forventede resultatet med resultatet nå. Bruk den når endringen er riktig, f.eks. etter at du har rettet en selektor, eller når nettstedet har endret en tekst.
+
+Merket i seksjonens overskrift viser hvor mange tester som gikk gjennom (f.eks. *2/3*). Endres innstillingene etter en kjøring, vises en melding om at resultatene er utdatert.
+
+I Firefox kan resultatene ikke sammenlignes fordi motoren mangler, men selektorsjekken under vises.
+
+#### Selektorer på testsidene
+
+Etter en kjøring vises en tabell med antall treff for hver selektor på hver testside, nummerert som i testlisten. Tabellen avdekker selektorer som bare virker på siden de ble valgt på.
+
+| Celle | Betydning |
+|---|---|
+| **0** (rødt) | Selektoren finner ingenting på denne siden. Feltet blir tomt, eller personer, emneord eller vedlegg mangler. |
+| **2** eller mer (oransje) | Selektoren brukes for én verdi, men finner flere elementer. Det første brukes; kontroller at det er det riktige. |
+| **–** | Selektoren brukes ikke for typen denne siden har (**Gjelder for**). |
+| **ugyldig** | Selektoren er ikke en gyldig CSS-selektor. |
+
+Med typeregler viser første rad hvilken regel hver side traff. Etiketter i faktabokser (kilden *Etikett i faktaboks*) vises som `Label: …` og telles som 1 når etiketten har en verdi.
 
 ### 5.10 Kode
 
@@ -492,7 +536,7 @@ Translatorer som kan være nyttige for andre, kan sendes inn til [zotero/transla
 1. Slå **av** *Bak inn innstillingene i filen*.
 2. Kontroller at **Navn** og **Ditt navn** er riktige, og at target ikke er videre enn nødvendig.
 3. Legg til minst én testcase for en enkeltside, og én for en listeside hvis det er støttet.
-4. Kjør og oppdater testene i Scaffold.
+4. Kjør testene med **Kjør alle tester** (eller i Scaffold), og kontroller at alle går gjennom.
 5. Følg retningslinjene i zotero/translators (bl.a. `lint` og testkjøring).
 
 Filer fra utvidelsen har lisensblokken (GNU Affero General Public License) og hodet som zotero/translators krever, og er kontrollert mot deres ESLint-oppsett.
@@ -505,14 +549,16 @@ Panelet vises på norsk bokmål når nettleserens språk er norsk (bokmål, nyno
 
 | Tillatelse | Hvorfor |
 |---|---|
-| Tilgang til alle nettsider (`<all_urls>`) | Elementvelgeren og forhåndsvisningen må kunne lese siden du står på. Utvidelsen leser bare sider aktivt når panelet er åpent og du arbeider med dem. Tilgangen dekker også Zotero på `127.0.0.1:23119` og GitHub. |
+| Tilgang til alle nettsider (`<all_urls>`) | Elementvelgeren og forhåndsvisningen må kunne lese siden du står på. Utvidelsen leser bare sider aktivt når panelet er åpent og du arbeider med dem. Tilgangen dekker også testsidene, forespørslene translatoren gjør, Zotero på `127.0.0.1:23119`, GitHub og zotero.org. |
 | `storage` | Lagre prosjekter og navnet ditt lokalt. |
-| `activeTab`, `scripting` | Starte elementvelgeren i fanen du står på, også i faner som var åpne før utvidelsen ble installert. |
+| `activeTab`, `scripting` | Starte elementvelgeren i fanen du står på, også i faner som var åpne før utvidelsen ble installert, og lese testsider med *Vent på skript*. |
 | `sidePanel` (Edge/Chrome) | Vise panelet ved siden av siden. |
 
 Utvidelsen sender ingen data til andre enn:
 
 - **Zotero på egen maskin** (`127.0.0.1:23119`), bare når du åpner dialogen *Åpne…*. Adressen til siden du står på sendes for å finne translatorer som passer.
 - **GitHub** (`api.github.com` og `raw.githubusercontent.com`), bare når du søker i eller åpner en translator fra zotero/translators.
+- **Testsidene og nettstedene translatoren henter fra**, når du kjører tester, og når translatoren selv gjør forespørsler (f.eks. `requestDocument()` for en annen side). Dette er de samme forespørslene Zotero ville gjort.
+- **zotero.org** (`www.zotero.org/repo/code/…`), bare når translatoren laster en annen translator som ikke følger med utvidelsen, og Zotero ikke kjører på maskinen. Embedded Metadata og RDF følger med utvidelsen.
 
 Det finnes ingen analyse, sporing eller ekstern lagring.

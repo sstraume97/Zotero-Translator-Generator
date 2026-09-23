@@ -115,7 +115,7 @@ Koden mellom hodet og testcasene beholdes nøyaktig som den var. Bare dette oppd
 - **Hodet:** translator-ID, navn, creator, target, prioritet og `lastUpdated` hentes fra panelet. Øvrige felt i det opprinnelige hodet beholdes uendret (`minVersion`, `maxVersion`, `inRepository`, `browserSupport`, `translatorType`, `configOptions`, `displayOptions` osv.).
 - **Testcasene** hentes fra seksjonen *Testcaser*, der du kan legge til, oppdatere og fjerne tester.
 
-Endringer i feltene, personene, gjenkjenningen o.l. i panelet har **ingen virkning** på koden i denne modusen. De brukes bare til forhåndsvisningen og til testcaser du legger til. En eventuell innbakt innstillingsblokk fjernes fra filen, siden den ikke lenger ville beskrive koden.
+Endringer i feltene, personene, gjenkjenningen o.l. i panelet har **ingen virkning** på koden i denne modusen. I Edge og Chrome kjører forhåndsvisningen og testene den opprinnelige koden med Zoteros motor, så de viser hva filen faktisk gjør. I Firefox bruker forhåndsvisningen innstillingene i panelet (se [Brukerveiledning, 5.8](brukerveiledning.md#58-forhåndsvisning)). En eventuell innbakt innstillingsblokk fjernes fra filen, siden den ikke lenger ville beskrive koden.
 
 Bruk dette når importmeldingen var oransje og du vil beholde logikken som ikke ble gjenkjent. Typiske formål er å legge til eller oppdatere testcaser, endre target eller prioritet, eller oppdatere `lastUpdated`.
 
@@ -235,9 +235,11 @@ Filer og prosjekter fra utvidelsens versjon 0.1–0.2 (innstillingsformat 1) gj�
 
 **Fortsette på en translator du har laget med utvidelsen.** Åpne prosjektet under ☰, eller åpne filen med **Åpne… → Fra fil**. Arbeid videre som vanlig.
 
-**Rette en translator etter at nettstedet har endret seg.** Åpne translatoren fra Zotero (*Translatorer for denne siden*) mens du står på en side fra nettstedet. Seksjonene med røde «0 treff» viser hvilke selektorer som har sluttet å virke. Velg elementene på nytt med ⌖, kontroller forhåndsvisningen, oppdater testen for siden og last ned filen. Er importmeldingen oransje, gjelder begrensningen i [kapittel 5](#5-to-måter-å-lagre-på): endringene i panelet får bare virkning med *Generer koden fra innstillingene*.
+**Rette en translator etter at nettstedet har endret seg.** Åpne translatoren fra Zotero (*Translatorer for denne siden*) mens du står på en side fra nettstedet. Seksjonene med røde «0 treff» viser hvilke selektorer som har sluttet å virke. Velg elementene på nytt med ⌖, kontroller forhåndsvisningen, kjør testene med **Kjør alle tester**, og last ned filen. Tabellen *Selektorer på testsidene* viser om de nye selektorene virker på alle testsidene. Er importmeldingen oransje, gjelder begrensningen i [kapittel 5](#5-to-måter-å-lagre-på): endringene i panelet får bare virkning med *Generer koden fra innstillingene*.
 
-**Legge til testcaser i en håndskrevet translator.** Åpne translatoren, behold *Behold den opprinnelige koden*, gå til eksempelsidene og bruk **Legg til denne siden som test**. Kjør testene i Scaffold etterpå, siden forhåndsvisningen ikke kjører den håndskrevne koden.
+**Legge til testcaser i en håndskrevet translator.** Åpne translatoren, behold *Behold den opprinnelige koden*, gå til eksempelsidene og bruk **Legg til denne siden som test**. I Edge og Chrome er forventet resultat det den håndskrevne koden gir, kjørt med Zoteros motor.
+
+**Finne ut om en translator fortsatt virker.** Åpne translatoren og bruk **Kjør alle tester**. Testene som ikke går gjennom, viser forskjellene linje for linje. Er endringen riktig (nettstedet har f.eks. endret en tekst), oppdaterer **Bruk det nye resultatet** testen.
 
 **Bruke en eksisterende translator som mal.** Åpne translatoren, klikk **Ny ID** under *Translator*, gi den et nytt navn og target, velg *Generer koden fra innstillingene* og tilpass innstillingene.
 

@@ -16,7 +16,8 @@ export type PanelToContent =
   | { type: 'cancelPick' }
   | { type: 'highlight'; selector: string }
   | { type: 'evaluate'; spec: TranslatorSpec }
-  | { type: 'pageInfo' };
+  | { type: 'pageInfo' }
+  | { type: 'pageHtml' };
 
 export interface PickedElement {
   type: 'picked';
@@ -39,3 +40,9 @@ export interface PageInfo {
 }
 
 export type EvaluateResponse = Evaluation | { error: string };
+
+/** The page as it is now (after scripts have run), for the engine. */
+export interface PageHtml {
+  url: string;
+  html: string;
+}

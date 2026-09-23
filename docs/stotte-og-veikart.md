@@ -1,6 +1,6 @@
 # Støtte og veikart
 
-Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.3.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
+Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.4.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
 
 **Tegnforklaring:** ✅ støttet · 🟡 delvis støttet · ❌ ikke støttet · 🔒 bevares uendret i «behold koden»-modus, men kan ikke redigeres i panelet.
 
@@ -91,19 +91,21 @@ Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekke
 
 | Zotero | Utvidelsen |
 |---|---|
-| Embedded Metadata som grunnlag, med overstyring i `itemDone` | ✅ |
-| DOI-oppslag, RIS/BibTeX-import, andre translatorer | ❌ |
+| Embedded Metadata som grunnlag, med overstyring i `itemDone` | ✅ Og vist i forhåndsvisningen (0.4.0, Edge/Chrome) |
+| DOI-oppslag, RIS/BibTeX-import, andre translatorer | ❌ Lages ikke; kjøres i forhåndsvisningen når en åpnet translator bruker dem (0.4.0) |
 | `request*` mot API | ❌ |
 
 ### Testcaser og kvalitet
 
 | Zotero | Utvidelsen |
 |---|---|
+| Kjøre translatoren som Zotero gjør (forhåndsvisning) | ✅ Zoteros motor (zotero/translate) i Edge/Chrome (0.4.0); 🟡 omtrentlig i Firefox |
 | Web-testcaser for enkeltsider og listesider | ✅ Laget fra forhåndsvisningen |
-| Nøyaktig forventet resultat (som Scaffold/`create-test`) | 🟡 Forhåndsvisningen er omtrentlig; testene bør oppdateres i Scaffold |
-| `defer` | ❌ |
-| Kjøre testene | ❌ Gjøres i Scaffold eller med `run-tests.mjs` |
-| Generert kode som går gjennom zotero/translators' ESLint-oppsett | ✅ Kontrollert manuelt for eksemplene og testoppsettene |
+| Nøyaktig forventet resultat (som Scaffold/`create-test`) | ✅ Resultatet fra motoren, renset med Zoteros `sanitizeItem` (0.4.0, Edge/Chrome) |
+| `defer` | ✅ *Vent på skript*: siden lastes i en bakgrunnsfane (0.4.0) |
+| Kjøre testene, med diff og oppdatering | ✅ *Kjør alle tester*, med Zoteros egen sammenligning (0.4.0, Edge/Chrome) |
+| Kontrollere selektorer på alle testsider | ✅ Selektortabellen (0.4.0) |
+| Generert kode som går gjennom zotero/translators' ESLint-oppsett | ✅ Eksemplene kontrolleres i CI (0.4.0) |
 
 ### Redigering av eksisterende translatorer
 
@@ -114,6 +116,7 @@ Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekke
 | Gjenkjenne generert kode uten innbakte innstillinger | ✅ Inkludert typeregler og vedleggsløkker |
 | Gjenkjenne håndskrevne translatorer | 🟡 Enkle mønstre; hjelpefunksjoner gjenkjennes ikke |
 | Beholde koden og oppdatere hode og tester | ✅ |
+| Forhåndsvisning og testkjøring av den opprinnelige koden | ✅ Med Zoteros motor, også med hjelpefunksjoner (0.4.0, Edge/Chrome) |
 
 ## 2. Tre eksempler: Regjeringen.no, Stortinget og Lovdata
 
@@ -170,19 +173,29 @@ Translatorene Regjeringen.no, Stortinget og Lovdata (Sondre Bogen-Straume, 2026)
 
 **Om de håndskrevne filene:** Alle tre åpnes i «behold koden»-modus fordi de bruker hjelpefunksjoner (`meta()`, `getMeta()`, `classifyDocument()`, `attachFiles()` …) og bestemmer elementtypen i kode. Å kjenne igjen enkle hjelpefunksjoner står i veikartet.
 
+**Testkjøring (0.4.0).** Fra 0.4.0 kjøres de håndskrevne filene i forhåndsvisningen og testene med Zoteros motor. Testene deres ble kjørt mot de ekte nettstedene 23. september 2026:
+
+| Translator | Resultat |
+|---|---|
+| Regjeringen.no (NOU 2026: 6, Prop. 108 L) | ✅ Begge testene går gjennom |
+| Stortinget (innstilling, lovvedtak) | ✗ Resultatet avviker i én vedleggstittel: testen forventer «Fulltekst (PDF)», translatoren gir nå «PDF». PDF-en blir funnet. |
+| Lovdata (straffeloven) | ✗ Resultatet avviker i sammendraget: lovdata.no har lagt til et komma («… trådte i kraft, var …») |
+
+Avvikene skyldes endringer på nettstedene og kan godtas med **Bruk det nye resultatet**.
+
 ## 3. Veikart
 
 Prioriteringen bygger på hva eksemplene over mangler, og på hva som gir mest kvalitet for translatorer som skal sendes inn til zotero/translators.
 
-### 0.4.0: Nøyaktighet og testing
+### 0.4.0: Nøyaktighet og testing (utgitt)
 
-| Tiltak | Begrunnelse |
+| Tiltak | Status |
 |---|---|
-| Kjøre den genererte translatoren med Zoteros egen motor ([zotero/translate](https://github.com/zotero/translate) og [zotero/utilities](https://github.com/zotero/utilities)) i forhåndsvisningen | Forhåndsvisningen blir identisk med resultatet i Zotero, inkludert Embedded Metadata. Mulig etter overgangen til AGPL. |
-| Testcaser med nøyaktig resultat | Følger av punktet over; erstatter den omtrentlige fangsten. |
-| «Kjør alle tester» i panelet | Viser hvilke testsider som ikke lenger gir forventet resultat (slik som Stortinget og Lovdata nå). |
-| Robusthetssjekk: antall treff for hver selektor på alle testsidene | Avdekker selektorer som bare virker på én side. |
-| Lint i CI mot zotero/translators' ESLint-oppsett for eksemplene | Automatiserer kontrollen som i dag gjøres manuelt. |
+| Kjøre translatoren med Zoteros egen motor ([zotero/translate](https://github.com/zotero/translate) og [zotero/utilities](https://github.com/zotero/utilities)) i forhåndsvisningen | ✅ I Edge og Chrome, i en sandkasseside. Firefox har ikke sandkassesider og bruker fortsatt den omtrentlige forhåndsvisningen. |
+| Testcaser med nøyaktig resultat | ✅ |
+| «Kjør alle tester» i panelet | ✅ Med Zoteros sammenligning, diff og *Bruk det nye resultatet*, og `defer` via bakgrunnsfane |
+| Robusthetssjekk: antall treff for hver selektor på alle testsidene | ✅ Selektortabellen etter testkjøring |
+| Lint i CI mot zotero/translators' ESLint-oppsett for eksemplene | ✅ Jobben `lint-examples` og `npm run lint-examples` |
 
 ### 0.5.0: Uttrykkskraft
 
@@ -209,7 +222,8 @@ Prioriteringen bygger på hva eksemplene over mangler, og på hva som gir mest k
 
 - Kilder fra API (`requestJSON`) med hjelp fra nettverksfangst, i tråd med skillen `capture-api`.
 - Import fra eksportformater på siden (RIS/BibTeX-lenke) og DOI-oppslag.
-- `Zotero.monitorDOMChanges` for sider som bygges med JavaScript, og `defer` i testcaser.
+- `Zotero.monitorDOMChanges` for sider som bygges med JavaScript.
+- Zoteros motor i Firefox, f.eks. i en egen fane med sidens innhold eller i Zotero desktop via connector-serveren.
 - Eksport klar for pull request til zotero/translators (uten innstillingsblokk, med sjekkliste etter `verify-translator`).
 - Publisering i Chrome Web Store, Microsoft Edge Add-ons og addons.mozilla.org (krever offentlig kildekode etter AGPL).
 - Synkronisering av prosjekter mellom maskiner.

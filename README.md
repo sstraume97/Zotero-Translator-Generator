@@ -41,7 +41,10 @@ Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
   titler fra lenketeksten og uten duplikater.
 - **Gjenkjenning** med URL-mønster og/eller element, og liste-/søkesider
   (`getSearchResults` + `Zotero.selectItems`).
-- **Forhåndsvisning** av elementet mens du jobber, og **testcaser** fra sidene du besøker.
+- **Forhåndsvisning med Zoteros egen motor** (zotero/translate) i Edge og Chrome: den nedlastede
+  filen kjøres på siden, inkludert Embedded Metadata, og resultatet er det Zotero ville lagret.
+- **Testcaser** fra sidene du besøker, **Kjør alle tester** med samme sammenligning som Zoteros
+  testkjører, og en **selektorsjekk** som viser antall treff for hver selektor på hver testside.
 - **Kode** som følger malen `.bin/templates/web.js` med riktig JSON-hode, lisensblokk og
   `testCases`, og som går gjennom zotero/translators' lint. Den kan lastes ned som `.js` eller kopieres.
 
@@ -113,18 +116,28 @@ src/
     generator.ts      spec → translator-kode (header, detectWeb, getSearchResults, doWeb, scrape, testCases)
     translatorFile.ts lese/skrive hele filer, innbakt spec, «behold koden»-modus
     importer.ts       eksisterende translator → spec (acorn-basert mønstergjenkjenning)
-    evaluate.ts       kjører spec mot siden for forhåndsvisning (samme semantikk som koden)
+    evaluate.ts       kjører spec mot siden (valg av elementer, treff, forhåndsvisning i Firefox)
+    engine.ts         panelets side av motoren: start, kjøring, nettverk for motoren
+    engineProtocol.ts meldinger mellom panelet og motoren
+    robustness.ts     selektorsjekken på testsidene
     selector.ts       selektorgenerering og metatagger
-    zu.ts             tilnærmede Zotero.Utilities-funksjoner for forhåndsvisning
+    zu.ts             tilnærmede Zotero.Utilities-funksjoner (forhåndsvisning i Firefox)
     schema.ts         Zoteros skjema (src/assets/schema.json)
     sources.ts        Zotero desktop (connector-server) og GitHub
   entrypoints/
     content.ts        elementvelger, utheving, evaluering i siden
     background.ts     åpner sidepanel/sidebar
+    engine-main.ts    motoren: kjører translatorer med zotero/translate i en sandkasseside
     sidepanel/        brukergrensesnittet (Preact)
 tests/                vitest; kjører generert kode i et etterlignet Zotero-sandkassemiljø
+public/
+  engine.html         sandkassesiden for motoren (Chrome/Edge)
+  engine/zotero/      Zoteros kode (zotero/translate, zotero/utilities, skjema, EM og RDF)
+src/vendor/zotero/    sammenligningen fra Zoteros testkjører (test.mjs, diff.mjs)
 scripts/
   update-schema.mjs   henter nytt skjema fra zotero/zotero-schema
+  update-engine.mjs   henter Zoteros motor på nytt
+  lint-examples.mjs   kjører zotero/translators' ESLint på examples/
   make-icons.mjs      tegner ikonene
 ```
 
@@ -133,20 +146,21 @@ og at generering → import → generering gir byte-identisk kode. Importøren e
 alle ~700 web-translatorene i zotero/translators uten krasj. Genererte filer går gjennom
 zotero/translators' egen ESLint-oppsett uten anmerkninger.
 
-### Oppdatere Zotero-skjemaet
+### Oppdatere Zotero-skjemaet og motoren
 
 ```bash
 npm run update-schema
+npm run update-engine
 ```
 
 ## Begrensninger
 
-- Forhåndsvisningen er omtrentlig. Zotero bruker sine egne hjelpefunksjoner, og felt som
-  Embedded Metadata fyller inn, vises ikke. Kjør alltid testene i Scaffold før innsending.
+- Firefox har ikke sandkassesider for utvidelser, så Zoteros motor kan ikke kjøre der.
+  Forhåndsvisningen er da omtrentlig, og testene kan ikke sammenlignes (selektorsjekken virker).
 - Sider som laster innholdet via JavaScript-API-er, eller som krever eksport i RIS/BibTeX,
   må fortsatt skrives for hånd. Da gir verktøyet et godt utgangspunkt.
-- Testcaser laget med Embedded Metadata som grunnlag er ufullstendige og bør genereres på nytt
-  i Scaffold.
+- *Kjør alle tester* henter sidene uten JavaScript, som Zoteros testkjører. Sider som bygger
+  innholdet med JavaScript, trenger *Vent på skript*.
 
 ## Kilder
 
@@ -167,4 +181,5 @@ Utvidelsen er fri programvare, lisensiert under [GNU Affero General Public Licen
 
 - Translatorer du lager med utvidelsen, får Zoteros standard lisensblokk med samme lisens, slik zotero/translators krever.
 - `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner.
+- `public/engine/zotero/` og `src/vendor/zotero/` er Zoteros egen kode ([zotero/translate](https://github.com/zotero/translate), [zotero/utilities](https://github.com/zotero/utilities), og Embedded Metadata og RDF fra zotero/translators), uendret og lisensiert under AGPL-3.0 eller senere (med enkelte MIT- og W3C-lisensierte deler, se [utviklerveiledningen](docs/utvikling.md#15-lisens-og-tredjepartsinnhold)). Opphavsretten tilhører Corporation for Digital Scholarship og Center for History and New Media ved George Mason University. Se `COPYING` og `VERSIONS.json` i mappen.
 - Avhengighetene Preact, acorn og acorn-walk er MIT-lisensiert, som er forenlig med AGPL.

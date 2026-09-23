@@ -610,8 +610,9 @@ var testCases = [
 /** END TEST CASES **/
 ```
 
-- **Enkeltsider** får forhåndsvisningen som forventet element. **Listesider** får `"items": "multiple"`.
+- **Enkeltsider** får resultatet fra forhåndsvisningen som forventet element. I Edge og Chrome er det resultatet fra Zoteros motor, renset med Zoteros egen `sanitizeItem` fra testkjøreren (samme som Scaffold lagrer). **Listesider** får `"items": "multiple"`.
+- Tester med **Vent på skript** får `"defer": true`.
 - Feltene sorteres som zotero/translators' verktøy gjør det: først `itemType`, tittelfelt, `creators` og datofelt, deretter øvrige felt alfabetisk, til slutt `attachments`, `tags`, `notes` og `seeAlso`.
 - Vedlegg skrives med `title`, `mimeType` og eventuelt `snapshot: false`; emneord som `{ "tag": "…" }`; personer med `firstName`, `lastName` og `creatorType` (eller `fieldMode: 1`).
-- `libraryCatalog` tas med (lik translatorens navn, unntatt for Nettside), fordi Zotero legger det til. `accessDate` tas ikke med.
+- `libraryCatalog` tas med (lik translatorens navn, unntatt for Nettside), fordi Zotero legger det til. Det samme gjelder `shortTitle` når Zotero lager den fra tittelen. `accessDate` tas ikke med.
 - Tester fra en fil som er åpnet, skrives ut uendret med mindre de oppdateres i panelet.

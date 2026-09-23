@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Sondre Bogen-Straume -->
+<!--
+  Runs translators with Zotero's own translation architecture (public/engine/zotero/,
+  copied by scripts/update-engine.mjs); the glue code is src/entrypoints/engine-main.ts.
+  Chrome and Edge load this page as a manifest sandbox page, where translator code may
+  be evaluated. Only classic scripts: a sandboxed page has an opaque origin and cannot
+  load modules from the extension. The order is the one from zotero/translate's
+  example/index.html.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Zotero translation engine</title>
+    <script src="/engine/zotero/src/zotero.js"></script>
+    <script src="/engine/zotero/src/promise.js"></script>
+    <script src="/engine/zotero/modules/utilities/openurl.js"></script>
+    <script src="/engine/zotero/modules/utilities/date.js"></script>
+    <script src="/engine/zotero/modules/utilities/xregexp-all.js"></script>
+    <script src="/engine/zotero/modules/utilities/xregexp-unicode-zotero.js"></script>
+    <script src="/engine/zotero/modules/utilities/utilities.js"></script>
+    <script src="/engine/zotero/modules/utilities/utilities_item.js"></script>
+    <script src="/engine/zotero/modules/utilities/schema.js"></script>
+    <script src="/engine/zotero/modules/utilities/resource/zoteroTypeSchemaData.js"></script>
+    <script src="/engine/zotero/modules/utilities/cachedTypes.js"></script>
+    <script src="/engine/zotero/src/utilities_translate.js"></script>
+    <script src="/engine/zotero/src/debug.js"></script>
+    <script src="/engine/zotero/src/http.js"></script>
+    <script src="/engine/zotero/src/translator.js"></script>
+    <script src="/engine/zotero/src/translators.js"></script>
+    <script src="/engine/zotero/src/repo.js"></script>
+    <script src="/engine/zotero/src/translation/translate.js"></script>
+    <script src="/engine/zotero/src/translation/sandboxManager.js"></script>
+    <script src="/engine/zotero/src/translation/translate_item.js"></script>
+    <script src="/engine/zotero/src/tlds.js"></script>
+    <script src="/engine/zotero/src/proxy.js"></script>
+    <script src="/engine/zotero/src/rdf/init.js"></script>
+    <script src="/engine/zotero/src/rdf/uri.js"></script>
+    <script src="/engine/zotero/src/rdf/term.js"></script>
+    <script src="/engine/zotero/src/rdf/identity.js"></script>
+    <script src="/engine/zotero/src/rdf/n3parser.js"></script>
+    <script src="/engine/zotero/src/rdf/rdfparser.js"></script>
+    <script src="/engine/zotero/src/rdf/serialize.js"></script>
+    <script src="/engine/zotero/data.js"></script>
+    <script src="/engine-main.js"></script>
+  </head>
+  <body></body>
+</html>

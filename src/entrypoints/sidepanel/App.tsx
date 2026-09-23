@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Evaluation } from '@/lib/evaluate';
-import { fileName, invalidPatterns, variantsOf, type TestCase } from '@/lib/generator';
+import { fileName, invalidPatterns, variantsOf } from '@/lib/generator';
 import { describeWarnings, t } from '@/lib/i18n';
 import { importTranslator } from '@/lib/importer';
 import type { PageInfo, PickMode, PickedElement } from '@/lib/messages';
@@ -15,7 +15,10 @@ import { allFieldsFor, CreatorsSection, FieldsSection } from './mapping';
 import { AttachmentsSection, TagsSection } from './files';
 import { ItemTypeControls } from './rules';
 import { OpenDialog } from './OpenDialog';
-import { activeTab, cancelPick, ensureContent, evaluateSpec, pageInfo, pick } from './tab';
+import { activeTab, cancelPick, ensureContent, evaluateSpec, pageHtml, pageInfo, pick } from './tab';
+import { PreviewSection, TestsSection, type EngineState } from './testing';
+import { engine } from '@/lib/engine';
+import type { EngineResult } from '@/lib/engineProtocol';
 import {
   currentProjectId,
   deleteProject,
@@ -67,6 +70,7 @@ export function App() {
   const [lastPick, setLastPick] = useState<Record<string, PickedElement>>({});
   const [dialog, setDialog] = useState<'open' | 'projects' | null>(null);
   const [pageVersion, setPageVersion] = useState(0);
+  const [engineState, setEngineState] = useState<EngineState>({ status: 'starting' });
   const saveTimer = useRef<number>();
   // Updates can arrive after an await (element picking), so read the latest project from a ref
   const projectRef = useRef<Project | null>(null);
@@ -146,6 +150,32 @@ export function App() {
     }, 200);
     return () => clearTimeout(timer);
   }, [project?.spec, tab?.id, pageVersion, canRun]);
+
+  // --- Zotero's engine: runs the translator file itself on a copy of the page ---
+
+  const code = useMemo(() => (project ? translatorFile(project) : ''), [project?.spec, project?.tests, project?.output, project?.original]);
+  // The tests are not run here; leaving them out avoids a new run when a test is added
+  const runnable = useMemo(() => (project ? translatorFile({ ...project, tests: [] }) : ''), [project?.spec, project?.output, project?.original]);
+
+  useEffect(() => {
+    engine().ready.then((r) => setEngineState(r.available ? { status: 'idle' } : { status: 'unavailable', error: r.error }));
+  }, []);
+
+  const engineRun = useRef(0);
+  useEffect(() => {
+    if (!tab || !canRun || !runnable || engineState.status === 'unavailable' || engineState.status === 'starting') return;
+    const timer = setTimeout(async () => {
+      const n = ++engineRun.current;
+      setEngineState((s) => ({ status: 'running', result: 'result' in s ? s.result : undefined }));
+      const page = await pageHtml(tab.id);
+      if (!page || n !== engineRun.current) return;
+      const result = await engine()
+        .run({ code: runnable, url: page.url, html: page.html })
+        .catch((e): EngineResult => ({ targetMatches: false, detected: false, items: [], log: [], error: String(e.message ?? e) }));
+      if (n === engineRun.current) setEngineState({ status: 'done', result });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [runnable, tab?.id, pageVersion, canRun, engineState.status === 'unavailable' || engineState.status === 'starting']);
 
   // --- picking -------------------------------------------------------------
 
@@ -247,9 +277,9 @@ export function App() {
       <AttachmentsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} tabId={tab?.id} pickApi={pickApi} />
 
       <DetectSection spec={spec} tab={tab} evaluation={evaluation} updateSpec={updateSpec} pickApi={pickApi} />
-      <PreviewSection spec={spec} evaluation={evaluation} />
-      <TestsSection project={project} tab={tab} evaluation={evaluation} updateProject={updateProject} />
-      <CodeSection project={project} updateProject={updateProject} />
+      <PreviewSection spec={spec} evaluation={evaluation} engineState={engineState} />
+      <TestsSection project={project} tabUrl={tab?.url ?? null} evaluation={evaluation} engineState={engineState} code={code} updateProject={updateProject} />
+      <CodeSection project={project} code={code} updateProject={updateProject} />
 
       {/* Appropriate Legal Notices (AGPL-3.0 § 0 and § 5 d) */}
       <footer class="legal">
@@ -456,74 +486,19 @@ function DetectSection(props: {
   );
 }
 
-function PreviewSection({ spec, evaluation }: { spec: TranslatorSpec; evaluation: Evaluation | null }) {
-  const item = evaluation?.item;
-  return (
-    <Section title={t.secPreview} open>
-      {spec.useEM && <p class="hint">{t.emNote}</p>}
-      {item && (
-        <table class="preview">
-          <tr><th>itemType</th><td>{itemTypeLabel(item.itemType)}</td></tr>
-          {Object.entries(item)
-            .filter(([k]) => !['itemType', 'creators', 'tags', 'notes', 'seeAlso', 'attachments'].includes(k))
-            .map(([k, v]) => <tr><th>{k}</th><td>{String(v)}</td></tr>)}
-          {item.creators.map((c) => (
-            <tr><th>{c.creatorType}</th><td>{c.fieldMode ? c.lastName : `${c.lastName}, ${c.firstName}`}</td></tr>
-          ))}
-          {item.tags.length > 0 && <tr><th>tags</th><td>{item.tags.map((x) => x.tag).join('; ')}</td></tr>}
-          {item.attachments.length > 0 && <tr><th>attachments</th><td>{item.attachments.map((a) => a.title).join('; ')}</td></tr>}
-        </table>
-      )}
-      <p class="hint">{t.previewNote}</p>
-    </Section>
-  );
+/** The translator file as it is downloaded: generated from the settings, or the original code kept. */
+function translatorFile(project: Project): string {
+  if (project.output.mode === 'preserve' && project.original) {
+    return buildPreservedFile(parseTranslatorFile(project.original), project.spec, project.tests);
+  }
+  return buildGeneratedFile(project.spec, { tests: project.tests, embedSpec: project.output.embedSpec });
 }
 
-function TestsSection(props: { project: Project; tab: TabState | null; evaluation: Evaluation | null; updateProject: (fn: (p: Project) => void) => void }) {
-  const { project, tab, evaluation } = props;
-  const existing = tab ? project.tests.findIndex((x) => x.url === tab.url) : -1;
-  const capture = () => {
-    if (!tab || !evaluation?.detected) return;
-    const test: TestCase =
-      evaluation.detected === 'multiple'
-        ? { type: 'web', url: tab.url, items: 'multiple' }
-        : { type: 'web', url: tab.url, items: [structuredClone(evaluation.item)] };
-    props.updateProject((p) => {
-      const i = p.tests.findIndex((x) => x.url === tab.url);
-      if (i === -1) p.tests.push(test);
-      else p.tests[i] = test;
-    });
-  };
-  return (
-    <Section title={t.secTests} badge={<span class="count">{project.tests.length}</span>}>
-      {project.tests.length === 0 && <p class="hint">{t.noTests}</p>}
-      <ul class="tests">
-        {project.tests.map((test, i) => (
-          <li>
-            <span class="mono url" title={test.url}>{test.url}</span>
-            <span class="hint">{test.items === 'multiple' ? t.testMultiple : t.testItems(test.items.length)}</span>
-            <button type="button" class="icon" title={t.remove} onClick={() => props.updateProject((p) => { p.tests.splice(i, 1); })}>×</button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" disabled={!evaluation?.detected} onClick={capture}>
-        {existing === -1 ? t.addTest : t.updateTest}
-      </button>
-      {project.spec.useEM && <p class="hint">{t.testNoteEM}</p>}
-    </Section>
-  );
-}
-
-function CodeSection(props: { project: Project; updateProject: (fn: (p: Project) => void) => void }) {
-  const { project } = props;
+function CodeSection(props: { project: Project; code: string; updateProject: (fn: (p: Project) => void) => void }) {
+  const { project, code } = props;
   const [show, setShow] = useState(false);
   const [copied, setCopied] = useState(false);
   const preserve = project.output.mode === 'preserve' && !!project.original;
-
-  const code = useMemo(() => {
-    if (preserve) return buildPreservedFile(parseTranslatorFile(project.original!), project.spec, project.tests);
-    return buildGeneratedFile(project.spec, { tests: project.tests, embedSpec: project.output.embedSpec });
-  }, [project.spec, project.tests, project.output, project.original]);
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));

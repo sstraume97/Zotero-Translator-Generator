@@ -19,3 +19,21 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run build:firefox
+
+  # The example translators must pass the checks zotero/translators runs on submissions
+  lint-examples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: zotero/translators
+          path: zotero-translators
+          # The linter compares with the previous commit
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: zotero-translators
+      - run: node scripts/lint-examples.mjs zotero-translators

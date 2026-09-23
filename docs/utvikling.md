@@ -72,7 +72,30 @@ TranslatorSpec ─────┤
         └── importer.ts ◄── translatorFile.ts ◄── eksisterende .js-fil
 ```
 
-Et sentralt prinsipp er at **`generator.ts` og `evaluate.ts` har samme semantikk**: koden som genereres, skal gi samme element som forhåndsvisningen. Testene kontrollerer dette ved å kjøre den genererte koden og sammenligne. Endres det ene, må det andre endres tilsvarende.
+Et sentralt prinsipp er at **`generator.ts` og `evaluate.ts` har samme semantikk**: koden som genereres, skal gi samme element som evalueringen. Testene kontrollerer dette ved å kjøre den genererte koden og sammenligne. Endres det ene, må det andre endres tilsvarende. `evaluate.ts` brukes til treff, markering og verdier per felt mens brukeren arbeider, og som forhåndsvisning i Firefox; i Edge og Chrome kommer selve forhåndsvisningen fra Zoteros motor.
+
+### Zoteros motor
+
+Forhåndsvisningen og testkjøringen i Edge og Chrome bruker Zoteros egen oversettelsesarkitektur, [zotero/translate](https://github.com/zotero/translate), med [zotero/utilities](https://github.com/zotero/utilities) og Zoteros skjema. Den kjører den ferdige translatorfilen, ikke innstillingene.
+
+```
+┌──────── Sidepanel ────────┐  postMessage  ┌──────── engine.html (sandkasse) ────────┐
+│ lib/engine.ts             ├──────────────►│ Zoteros skript (public/engine/zotero/)   │
+│ - run({code, url, html})  │               │ engine-main.ts:                          │
+│ - fetch() for motoren     │◄──────────────┤ - Zotero.HTTP → spør panelet             │
+│ - translatorer ved behov  │  http /       │ - translatorer: EM og RDF medfølger      │
+└───────────┬───────────────┘  getTranslator│ - ItemSaver samler elementene            │
+            │ pageHtml                       │ - Test/diff fra Zoteros testkjører       │
+            ▼                                └──────────────────────────────────────────┘
+      content.ts: sidens HTML slik den er nå
+```
+
+- **Sandkasseside.** Zotero kjører translatorkode med `eval`. I MV3 er det bare tillatt i sider som er oppført under `sandbox.pages` i manifestet (`wxt.config.ts`). En sandkasseside har et ugjennomsiktig opphav (`null`): den har ingen utvidelses-API-er, kan ikke gjøre forespørsler til andre nettsteder og kan ikke laste ES-moduler fra utvidelsen. Derfor er `public/engine.html` statisk HTML med vanlige skript i samme rekkefølge som `example/index.html` i zotero/translate, og `engine-main.ts` bygges som et vanlig skript (`defineUnlistedScript`). Skjemaet, datoformatene og de medfølgende translatorene ligger i `public/engine/zotero/data.js`, fordi siden ikke kan hente filer med `fetch()`.
+- **Siden.** Panelet ber innholdsskriptet om sidens HTML (`pageHtml`, uten utvidelsens overlegg) og sender den til motoren, som leser den med `DOMParser`, legger til `<base>` for relative lenker og gir dokumentet `location` med en `Proxy`, slik `Zotero.HTTP.wrapDocument` gjør.
+- **Det en bruker av zotero/translate må levere** (se README-en der): `Zotero.HTTP.request` sender forespørselen til panelet (`http`), som gjør den med `fetch()` og nettleserens informasjonskapsler; `processDocuments` og `wrapDocument` bygger på den. Oppslag av translatorer (`setTranslatorProvider`) gir Embedded Metadata og RDF fra `data.js`, og spør ellers panelet (`getTranslator`), som prøver Zotero på maskinen og deretter `www.zotero.org/repo/code/<id>`. `ItemSaver.saveItems` returnerer kopier av elementene.
+- **Kjøring.** Som `HTTPWebTranslationEnvironment` i Zoteros testkjører: `setTranslator`, `getTranslators(false, true)` (kjører `detectWeb`), deretter `translate()`. `selectItems` velger ingenting i forhåndsvisningen (treffene vises) og de tre første i tester. Kjøringene går én om gangen, med tidsgrense.
+- **Sammenligning.** `Test`, `sanitizeItem`, `deepEqual` og `diff` er Zoteros egne (`testTranslators/test.mjs` og `diff.mjs`, kopiert til `src/vendor/zotero/`). `compare()` i `engine-main.ts` følger `TranslatorTester#_translateWeb` og `#runTest`.
+- **Firefox** har ikke `sandbox.pages`, og MV3 tillater ikke `eval` i andre utvidelsessider. Motoren er utelatt fra Firefox-bygget (`build:publicAssets`-kroken og `exclude` i `engine-main.ts`), og `Engine.ready` svarer straks `available: false`. Panelet bruker da `evaluate()`.
 
 ## 4. Moduler
 
@@ -157,7 +180,25 @@ Kjøres i innholdsskriptet, altså i sidens DOM. Ugyldige selektorer gir ingen t
 
 ### `src/lib/zu.ts`
 
-Forenklede utgaver av `trimInternal`, `cleanAuthor`, `strToISO`, `cleanDOI`, `cleanISBN`, `cleanISSN` og `capitalizeTitle` for forhåndsvisningen. De er skrevet fra bunnen av. `strToISO` forstår norske og engelske månedsnavn. Siden utvidelsen har samme lisens som Zotero (AGPL-3.0 eller senere), kan kode fra [zotero/utilities](https://github.com/zotero/utilities) tas inn med kildehenvisning dersom det blir behov for en mer nøyaktig forhåndsvisning (se [veikartet](stotte-og-veikart.md#040-nøyaktighet-og-testing)).
+Forenklede utgaver av `trimInternal`, `cleanAuthor`, `strToISO`, `cleanDOI`, `cleanISBN`, `cleanISSN` og `capitalizeTitle` for `evaluate.ts`. De er skrevet fra bunnen av. `strToISO` forstår norske og engelske månedsnavn. Zoteros egne utgaver brukes av motoren.
+
+### `src/lib/engine.ts` og `src/lib/engineProtocol.ts`
+
+| Eksport | Beskrivelse |
+|---|---|
+| `engine()` | Motoren for panelet (én per panel). `ready` gir `{ available, error, versions }`. |
+| `Engine#run({ code, url, html, expected? })` | Kjører translatorfilen på siden og gir `EngineResult`: `targetMatches`, `detected`, `items` (renset som testcaser), `selectItems`, `error`, `log` og, med `expected`, `test` (`status`, `reason`, `diff`, `updated`). Tidsgrense 60 s. |
+| `fetchPage(url)` | Henter en testside som statisk HTML, med tegnsett fra overskrift eller `<meta charset>`. |
+
+Meldingene er beskrevet i `engineProtocol.ts`; se [Zoteros motor](#zoteros-motor).
+
+### `src/lib/robustness.ts`
+
+| Eksport | Beskrivelse |
+|---|---|
+| `selectorUses(spec)` | Alle selektorer i oppsettet: typeregler, gjenkjenning, treff-lenker, felt med reservekilder, personer, emneord og vedlegg, med «Gjelder for». |
+| `pageReport(spec, uses, doc, url)` | Regelen siden treffer, og antall treff per selektor (`undefined` når den ikke gjelder for typen, `null` for ugyldig selektor). |
+| `countMatches`, `parsePage` | Delene av sjekken. |
 
 ### `src/lib/selector.ts`
 
@@ -199,13 +240,15 @@ Typer for meldingene mellom panel og innholdsskript.
 |---|---|
 | `background.ts` | Chromium: `sidePanel.setPanelBehavior({ openPanelOnActionClick: true })`. Firefox: `sidebarAction.toggle()` ved klikk på ikonet. |
 | `content.ts` | Innholdsskriptet. Registreres for `<all_urls>`, og injiseres i tillegg ved behov med `scripting.executeScript`. En global markør hindrer dobbel initialisering. Overlegget ligger i en shadow root (`#ztg-overlay-host`), slik at sidens CSS ikke påvirker det. |
-| `sidepanel/App.tsx` | Hovedkomponenten: tilstand, fanesporing, evaluering, elementvelger og seksjonene Translator, Gjenkjenning, Forhåndsvisning, Testcaser og Kode, samt bunnlinjen med lisensmerknad. |
+| `engine-main.ts` | Motoren, lastet av `public/engine.html` (se [Zoteros motor](#zoteros-motor)). Ikke med i Firefox-bygget. |
+| `sidepanel/App.tsx` | Hovedkomponenten: tilstand, fanesporing, evaluering, kjøring i motoren (500 ms etter siste endring), elementvelger og seksjonene Translator, Gjenkjenning og Kode, samt bunnlinjen med lisensmerknad. |
+| `sidepanel/testing.tsx` | Seksjonene Forhåndsvisning og Testcaser: resultat fra motoren (eller `evaluate()` i Firefox), *Kjør alle tester*, diff, *Bruk det nye resultatet* og selektortabellen. |
 | `sidepanel/rules.tsx` | Elementtype og typeregler (`ItemTypeControls`). |
 | `sidepanel/mapping.tsx` | Seksjonene Felt og Personer, kildeeditoren (`SourceEditor`, brukt også av typeregler og reservekilder), «Gjelder for» (`RulesChips`) og standardvalg for oppryddinger og attributter. |
 | `sidepanel/files.tsx` | Seksjonene Emneord og Vedlegg. |
 | `sidepanel/OpenDialog.tsx` | Dialogen *Åpne…*. |
 | `sidepanel/components.tsx` | `Section`, `Field`, `Count`, `SelectorInput`, `Alternatives`. |
-| `sidepanel/tab.ts` | Kommunikasjon med fanen: `activeTab`, `ensureContent`, `pick`, `evaluateSpec`, `pageInfo`, `highlight`. |
+| `sidepanel/tab.ts` | Kommunikasjon med fanen: `activeTab`, `ensureContent`, `pick`, `evaluateSpec`, `pageInfo`, `pageHtml`, `highlight`, og `loadInTab` for tester med *Vent på skript*. |
 | `sidepanel/store.ts` | Prosjektlagring, med migrering ved lasting. |
 | `sidepanel/style.css` | Stiler med lyst og mørkt tema (`prefers-color-scheme`). |
 
@@ -270,7 +313,8 @@ Panelet sender meldinger til innholdsskriptet med `tabs.sendMessage` (`PanelToCo
 |---|---|---|
 | `{ type: 'ping' }` | `'pong'` | Om innholdsskriptet kjører. |
 | `{ type: 'pageInfo' }` | `PageInfo` | Adresse, tittel, metatagger, om siden egner seg for EM, om den har JSON-LD. |
-| `{ type: 'evaluate', spec }` | `Evaluation` eller `{ error }` | Forhåndsvisning. |
+| `{ type: 'evaluate', spec }` | `Evaluation` eller `{ error }` | Treff og verdier per felt, og forhåndsvisning i Firefox. |
+| `{ type: 'pageHtml' }` | `PageHtml` | Adressen og sidens HTML slik den er nå (etter at sidens skript har kjørt), uten utvidelsens overlegg. Sendes til motoren. |
 | `{ type: 'highlight', selector }` | `true` | Markerer treff med blå ramme; tom selektor fjerner markeringen. |
 | `{ type: 'pick', requestId, mode }` | `true` | Starter elementvelgeren (`mode`: `'single'` eller `'similar'`). |
 | `{ type: 'cancelPick' }` | `true` | Avbryter elementvelgeren. |
@@ -286,7 +330,7 @@ Resultatet av elementvelgeren kommer tilbake som egen melding med `runtime.sendM
 
 **Hvilken fane.** `activeTab()` bruker den aktive fanen i panelets eget vindu (`currentWindow`). Er det utvidelsens egen side (panelet åpnet som vanlig fane, f.eks. i tester), brukes den sist brukte aktive nettsidefanen i et vanlig vindu.
 
-**Oppdatering.** Panelet lytter på `tabs.onActivated` og `tabs.onUpdated` og henter sideinformasjon på nytt. Evalueringen kjøres med 200 ms forsinkelse etter hver endring.
+**Oppdatering.** Panelet lytter på `tabs.onActivated` og `tabs.onUpdated` og henter sideinformasjon på nytt. Evalueringen kjøres med 200 ms forsinkelse etter hver endring, motoren med 500 ms. Motoren kjøres med translatorfilen uten testcaser, så en ny testcase gir ingen ny kjøring.
 
 ## 7. Lagring
 
@@ -345,17 +389,22 @@ npm test
 | `tests/generator.test.ts` | Hode og struktur; at generert kode gir **samme element som forhåndsvisningen**; listesider; EM-varianten; escaping; oppryddingskjeder og parenteser; dobbelt mappede felt; filnavn. |
 | `tests/importer.test.ts` | Rundtur med innbakte innstillinger; `*/` i verdier; oppdagelse av håndredigering; at **generer → importer → generer gir byte-identisk kode** (med og uten EM); håndskrevne mønstre og advarsler; «behold koden»; `indexOf`-betingelser; syntaksfeil. |
 | `tests/selector.test.ts` | Filtrering av klasser; entydige og generaliserte selektorer; kandidater; metatagger. |
+| `tests/robustness.test.ts` | Selektorsjekken: hvilke selektorer som tas med, treff per side, «Gjelder for», ugyldige selektorer og etiketter. |
 | `tests/examples.test.ts` | Oppsett som gjenskaper translatorene for **Regjeringen.no, Stortinget og Lovdata** (typeregler, flere vedlegg, etiketter, alle treff, ignorerte elementer, reservekilder). Kjører koden mot testsider, sammenligner med forhåndsvisningen, kontrollerer konkrete verdier og tester rundturen gjennom importøren, med og uten EM. Med `BUILD_EXAMPLES=1` skrives filene i `examples/` på nytt. |
 | `tests/harness.ts` | Et minimalt Zotero-sandkassemiljø: `Zotero.Item`, `text`, `attr`, `ZU` (fra `zu.ts`), `Zotero.selectItems`, `requestDocument` (fra fixturer) og en etterligning av Embedded Metadata. Kjører generert kode med `new Function` og samler lagrede elementer. |
 | `tests/specs.ts` | Et felles eksempeloppsett for en rapportside, og hjelperne `field()` og `sel()`. |
+| `tests/exampleSpecs.ts` | Oppsettene for Regjeringen.no, Stortinget og Lovdata, delt av `examples.test.ts` og `robustness.test.ts`. |
 | `tests/fixtures/` | `report.html` (enkeltside), `list.html` (listeside), og testsider med samme struktur som regjeringen.no (NOU, rundskriv, nyhet), stortinget.no (innstilling) og lovdata.no (lov). |
 
 **Kontroller utover enhetstestene.** Før større endringer i generatoren er det nyttig å:
 
-- kjøre ESLint-oppsettet i en klone av [zotero/translators](https://github.com/zotero/translators) på en generert fil (`npm install`, deretter `npx eslint "Fil.js"`; linteren trenger minst to commits i historikken, så bruk ikke en klone med `--depth 1`);
+- kjøre ESLint-oppsettet i en klone av [zotero/translators](https://github.com/zotero/translators) på eksemplene med `npm run lint-examples -- <klone>` (i klonen: `npm ci`; linteren trenger minst to commits i historikken, så bruk `--depth 2` eller mer), eller på en annen fil med `npx eslint "Fil.js"` i klonen;
 - kjøre importøren mot alle filene i en klone av zotero/translators og kontrollere at ingen gir unntak;
 - teste utvidelsen i en ekte nettleser, f.eks. med Playwright og `--load-extension` i Edge (`channel: 'msedge'`). Panelet kan åpnes som vanlig side (`chrome-extension://<id>/sidepanel.html`) i et eget vindu; se `activeTab()` i [kapittel 6](#6-meldinger-mellom-panel-og-side).
-- teste mot de ekte nettstedene: legg et oppsett inn som prosjekt i `storage.local` via tjenestearbeideren, åpne en ekte side og les forhåndsvisningen i panelet. Slik ble 0.3.0 kontrollert mot regjeringen.no, stortinget.no og lovdata.no.
+- teste mot de ekte nettstedene: legg et oppsett inn som prosjekt i `storage.local` via tjenestearbeideren, åpne en ekte side og les forhåndsvisningen i panelet. Slik ble 0.3.0 kontrollert mot regjeringen.no, stortinget.no og lovdata.no;
+- teste motoren direkte: åpne `sidepanel.html` som fane, lag en `<iframe src="/engine.html">`, og send `{ type: 'run', id, code, url, html, expected }` med `postMessage`. Svar på `http`-meldinger med `fetch()`. Slik ble 0.4.0 kontrollert med de håndskrevne translatorene for Regjeringen.no, Stortinget og Lovdata mot de ekte sidene.
+
+Motoren kjøres ikke i enhetstestene, fordi den trenger en ekte nettleser (sandkasseside, `DOMParser`, XPath). `tests/harness.ts` er fortsatt en forenklet sandkasse for rask testing av den genererte koden.
 
 ### Eksempelfilene
 
@@ -376,6 +425,8 @@ zotero/translators har verktøy og agent-skills (`.agent/skills/`) for å unders
 | Kommando | Beskrivelse |
 |---|---|
 | `npm run update-schema` | Henter `schema.json` fra [zotero/zotero-schema](https://github.com/zotero/zotero-schema) og skriver et nedkortet utdrag til `src/assets/schema.json`. Tar valgfritt en lokal fil: `node scripts/update-schema.mjs sti/til/schema.json`. Språkene som tas med, står i `LOCALES` i skriptet. |
+| `npm run update-engine` | Henter Zoteros motor på nytt: kloner zotero/translate (med zotero/utilities) og zotero/translators, og kopierer skriptene til `public/engine/zotero/`, testsammenligningen til `src/vendor/zotero/`, og skjemaet (siste fra zotero/zotero-schema, bare engelsk), datoformatene, Embedded Metadata og RDF til `data.js`. Commit-ene står i `public/engine/zotero/VERSIONS.json`. Tar valgfritt lokale kloner: `node scripts/update-engine.mjs <translate> <translators> [schema.json]`. Kommer det nye skript i zotero/translate, må listen `SCRIPTS` i skriptet og `public/engine.html` oppdateres i samme rekkefølge som `example/index.html`. |
+| `npm run lint-examples -- <sti>` | Kopierer filene i `examples/` inn i en klone av zotero/translators, kjører deres ESLint-oppsett og fjerner filene igjen. |
 | `node scripts/make-icons.mjs` | Tegner ikonene (16, 32, 48, 96 og 128 px) til `public/icon/`, uten avhengigheter. |
 
 ## 11. Bygge og publisere
@@ -391,7 +442,8 @@ npm run zip:firefox    # .output/*-firefox.zip og kildekodearkiv, for addons.moz
 - **Versjonsnummer** hentes fra `version` i `package.json`.
 - **Firefox:** utvidelses-ID-en er `zotero-translator-generator@sstraume97.github.io` (`browser_specific_settings.gecko.id` i `wxt.config.ts`). Laveste versjon er 128. `data_collection_permissions` er satt til `none`, som addons.mozilla.org krever for nye utvidelser.
 - **Manifestets beskrivelse** er lokalisert i `public/_locales/{en,nb}/messages.json`.
-- **CI:** `.github/workflows/ci.yml` kjører typesjekk, tester og bygg for Chrome og Firefox ved push til `main` og i pull requests.
+- **Firefox-bygget** er uten motoren (`public/engine*` og `engine-main.js`), se [Zoteros motor](#zoteros-motor).
+- **CI:** `.github/workflows/ci.yml` kjører typesjekk, tester og bygg for Chrome og Firefox ved push til `main` og i pull requests. Jobben `lint-examples` kjører zotero/translators' ESLint-oppsett på `examples/`.
 
 ## 12. Versjoner og utgivelser
 
@@ -470,7 +522,11 @@ Samme mønster som over: `ValueSource` → `sourceExpr` (eventuelt med en hjelpe
 
 ### Oppdatere Zotero-skjemaet
 
-`npm run update-schema`, kjør testene og commit `src/assets/schema.json`.
+`npm run update-schema`, kjør testene og commit `src/assets/schema.json`. Kjør også `npm run update-engine`, så motoren bruker samme skjema.
+
+### Oppdatere Zoteros motor
+
+`npm run update-engine`, bygg, og kontroller forhåndsvisning og *Kjør alle tester* i Edge eller Chrome (se [kapittel 9](#9-tester)). Commit `public/engine/` og `src/vendor/zotero/`.
 
 ## 14. Konvensjoner
 
@@ -502,5 +558,6 @@ Utvidelsen er lisensiert under GNU Affero General Public License, versjon 3 elle
 **Tredjepartsinnhold:**
 
 - `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner.
+- `public/engine/zotero/` og `src/vendor/zotero/` er Zoteros egen kode, uendret: [zotero/translate](https://github.com/zotero/translate), [zotero/utilities](https://github.com/zotero/utilities), og translatorene Embedded Metadata og RDF fra [zotero/translators](https://github.com/zotero/translators). Opphavsretten tilhører Corporation for Digital Scholarship og Center for History and New Media ved George Mason University, og koden er lisensiert under AGPL-3.0 eller senere, samme lisens som utvidelsen. Lisensteksten følger med (`COPYING`), og commit-ene står i `VERSIONS.json`. Kildekoden er tilgjengelig i repoene over og i dette repoet. Unntakene er `xregexp-all.js` i zotero/utilities (MIT) og RDF-filene i `src/rdf/`, som bygger på rdflib.js og Tabulator (W3C- og MIT-lisens); begge er forenlige med AGPL.
 - Translatorene utvidelsen lager, får Zoteros AGPL-lisensblokk (se [Referanse for generert kode](generert-kode.md#3-lisensblokken)).
 - Avhengigheter: Preact, acorn og acorn-walk (alle MIT, forenlig med AGPL).
