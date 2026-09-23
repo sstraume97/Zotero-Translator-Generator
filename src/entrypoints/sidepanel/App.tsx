@@ -3,15 +3,17 @@
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Evaluation } from '@/lib/evaluate';
-import { fileName, invalidPatterns, type TestCase } from '@/lib/generator';
+import { fileName, invalidPatterns, variantsOf, type TestCase } from '@/lib/generator';
 import { describeWarnings, t } from '@/lib/i18n';
 import { importTranslator } from '@/lib/importer';
 import type { PageInfo, PickMode, PickedElement } from '@/lib/messages';
 import { escapeRegex, newSpec, uid, uuid, type TranslatorSpec } from '@/lib/model';
-import { creatorTypesFor, fieldsFor, itemTypeLabel, itemTypes } from '@/lib/schema';
+import { creatorTypesFor, fieldsFor, itemTypeLabel } from '@/lib/schema';
 import { buildGeneratedFile, buildPreservedFile, parseTranslatorFile } from '@/lib/translatorFile';
-import { Section, Field, SelectorInput, Alternatives, Count } from './components';
-import { CreatorsSection, FieldsSection } from './mapping';
+import { Section, Field, SelectorInput, Alternatives } from './components';
+import { allFieldsFor, CreatorsSection, FieldsSection } from './mapping';
+import { AttachmentsSection, TagsSection } from './files';
+import { ItemTypeControls } from './rules';
 import { OpenDialog } from './OpenDialog';
 import { activeTab, cancelPick, ensureContent, evaluateSpec, pageInfo, pick } from './tab';
 import {
@@ -130,12 +132,16 @@ export function App() {
 
   // --- live evaluation -----------------------------------------------------
 
-  const itemFields = useMemo(() => (project ? fieldsFor(project.spec.itemType) : []), [project?.spec.itemType]);
+  const allFields = useMemo(() => (project ? allFieldsFor(project.spec, fieldsFor) : []), [project?.spec.itemType, project?.spec.typeRules]);
+  const creatorTypes = useMemo(
+    () => (project ? [...new Set(variantsOf(project.spec).flatMap((v) => creatorTypesFor(v.itemType)))] : []),
+    [project?.spec.itemType, project?.spec.typeRules],
+  );
 
   useEffect(() => {
     if (!project || !tab || !canRun) return;
     const timer = setTimeout(async () => {
-      const r = await evaluateSpec(tab.id, project.spec, itemFields);
+      const r = await evaluateSpec(tab.id, project.spec);
       setEvaluation(r && !('error' in r) ? r : null);
     }, 200);
     return () => clearTimeout(timer);
@@ -224,58 +230,26 @@ export function App() {
 
       <TranslatorSection project={project} tab={tab} updateSpec={updateSpec} onIdChange={async (oldId, p) => { commit(p); await renameProject(oldId, p); }} />
 
-      <Section title={t.secItem} open>
-        <Field label={t.itemType}>
-          <select value={spec.itemType} onChange={(e) => updateSpec((s) => { s.itemType = (e.target as HTMLSelectElement).value; })}>
-            {itemTypes().map((it) => <option value={it.id}>{it.label}</option>)}
-          </select>
-        </Field>
+      <Section title={t.secItem} open badge={evaluation?.variant != null ? <span class="count">{t.variantOnPage(evaluation.variant)}</span> : null}>
+        <ItemTypeControls spec={spec} updateSpec={updateSpec} evaluation={evaluation} page={page} tabId={tab?.id} pickApi={pickApi} />
         <label class="check">
           <input type="checkbox" checked={spec.useEM} onChange={(e) => updateSpec((s) => { s.useEM = (e.target as HTMLInputElement).checked; })} />
           {t.useEM}
         </label>
         {page?.emFriendly && !spec.useEM && <p class="hint good">{t.emHint}</p>}
-        {page && page.meta.length > 0 && <MetaList page={page} spec={spec} itemFields={itemFields} updateSpec={updateSpec} />}
+        {page && page.meta.length > 0 && <MetaList page={page} spec={spec} allFields={allFields} updateSpec={updateSpec} />}
       </Section>
 
-      <FieldsSection spec={spec} itemFields={itemFields} updateSpec={updateSpec} evaluation={evaluation} page={page} tabId={tab?.id} pickApi={pickApi} />
-      <CreatorsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} tabId={tab?.id} pickApi={pickApi} creatorTypes={creatorTypesFor(spec.itemType)} />
+      <FieldsSection spec={spec} allFields={allFields} updateSpec={updateSpec} evaluation={evaluation} page={page} tabId={tab?.id} pickApi={pickApi} />
+      <CreatorsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} tabId={tab?.id} pickApi={pickApi} creatorTypes={creatorTypes} />
 
-      <Section title={t.secTags} badge={spec.tagSelector ? <Count n={evaluation?.tagMatches} /> : null}>
-        <Field label={t.tagSelector}>
-          <SelectorInput
-            value={spec.tagSelector}
-            tabId={tab?.id}
-            count={evaluation?.tagMatches}
-            picking={picking === 'tags'}
-            onInput={(v) => updateSpec((s) => { s.tagSelector = v; })}
-            onPick={() => pickApi.start('tags', 'similar', (p) => updateSpec((s) => { s.tagSelector = p.candidates[0].selector; }))}
-          />
-        </Field>
-        <Alternatives candidates={lastPick.tags?.candidates} current={spec.tagSelector} tabId={tab?.id} onChoose={(sel) => updateSpec((s) => { s.tagSelector = sel; })} />
-      </Section>
-
-      <Section title={t.secAttachments}>
-        <label class="check">
-          <input type="checkbox" checked={spec.attachments.snapshot} onChange={(e) => updateSpec((s) => { s.attachments.snapshot = (e.target as HTMLInputElement).checked; })} />
-          {t.snapshot}
-        </label>
-        <Field label={t.pdfLink} hint={evaluation?.pdfUrl ? <span class="mono">{evaluation.pdfUrl}</span> : undefined}>
-          <SelectorInput
-            value={spec.attachments.pdfSelector}
-            tabId={tab?.id}
-            count={spec.attachments.pdfSelector ? (evaluation?.pdfUrl ? 1 : 0) : null}
-            picking={picking === 'pdf'}
-            onInput={(v) => updateSpec((s) => { s.attachments.pdfSelector = v; })}
-            onPick={() => pickApi.start('pdf', 'single', (p) => updateSpec((s) => { s.attachments.pdfSelector = p.candidates[0].selector; }))}
-          />
-        </Field>
-      </Section>
+      <TagsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} tabId={tab?.id} pickApi={pickApi} />
+      <AttachmentsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} tabId={tab?.id} pickApi={pickApi} />
 
       <DetectSection spec={spec} tab={tab} evaluation={evaluation} updateSpec={updateSpec} pickApi={pickApi} />
       <PreviewSection spec={spec} evaluation={evaluation} />
       <TestsSection project={project} tab={tab} evaluation={evaluation} updateProject={updateProject} />
-      <CodeSection project={project} itemFields={itemFields} updateProject={updateProject} />
+      <CodeSection project={project} updateProject={updateProject} />
 
       {/* Appropriate Legal Notices (AGPL-3.0 § 0 and § 5 d) */}
       <footer class="legal">
@@ -372,7 +346,7 @@ function TranslatorSection(props: {
   );
 }
 
-function MetaList(props: { page: PageInfo; spec: TranslatorSpec; itemFields: string[]; updateSpec: (fn: (s: TranslatorSpec) => void) => void }) {
+function MetaList(props: { page: PageInfo; spec: TranslatorSpec; allFields: string[]; updateSpec: (fn: (s: TranslatorSpec) => void) => void }) {
   return (
     <details class="meta-list">
       <summary>{t.pageMeta(props.page.meta.length)}</summary>
@@ -389,12 +363,12 @@ function MetaList(props: { page: PageInfo; spec: TranslatorSpec; itemFields: str
                   const field = (e.target as HTMLSelectElement).value;
                   if (!field) return;
                   props.updateSpec((s) => {
-                    s.fields.push({ id: uid(), field, source: { kind: 'selector', selector: m.selector, attribute: 'content' }, transforms: [] });
+                    s.fields.push({ id: uid(), field, source: { kind: 'selector', selector: m.selector, attribute: 'content' }, fallbacks: [], transforms: [], rules: [] });
                   });
                 }}
               >
                 <option value="">{t.useForField}</option>
-                {props.itemFields.map((f) => <option value={f}>{f}</option>)}
+                {props.allFields.map((f) => <option value={f}>{f}</option>)}
               </select>
             </td>
           </tr>
@@ -540,7 +514,7 @@ function TestsSection(props: { project: Project; tab: TabState | null; evaluatio
   );
 }
 
-function CodeSection(props: { project: Project; itemFields: string[]; updateProject: (fn: (p: Project) => void) => void }) {
+function CodeSection(props: { project: Project; updateProject: (fn: (p: Project) => void) => void }) {
   const { project } = props;
   const [show, setShow] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -548,7 +522,7 @@ function CodeSection(props: { project: Project; itemFields: string[]; updateProj
 
   const code = useMemo(() => {
     if (preserve) return buildPreservedFile(parseTranslatorFile(project.original!), project.spec, project.tests);
-    return buildGeneratedFile(project.spec, { itemFields: props.itemFields, tests: project.tests, embedSpec: project.output.embedSpec });
+    return buildGeneratedFile(project.spec, { tests: project.tests, embedSpec: project.output.embedSpec });
   }, [project.spec, project.tests, project.output, project.original]);
 
   const download = () => {

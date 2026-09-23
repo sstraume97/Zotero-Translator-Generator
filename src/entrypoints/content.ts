@@ -40,7 +40,7 @@ export default defineContentScript({
           return;
         case 'evaluate':
           try {
-            sendResponse(evaluate(msg.spec, document, location.href, new Set(msg.itemFields)));
+            sendResponse(evaluate(msg.spec, document, location.href));
           } catch (e) {
             sendResponse({ error: String((e as Error).message ?? e) });
           }

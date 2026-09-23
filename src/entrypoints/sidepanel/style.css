@@ -158,8 +158,21 @@ button.close { border: none; background: none; font-size: 18px; padding: 0 4px; 
   background: var(--bg-soft);
 }
 .mapping.invalid { border-color: var(--bad); }
+.mapping.inactive { opacity: .6; }
+.mapping.match { border-color: var(--good); }
+.source { display: flex; flex-direction: column; gap: 4px; }
+.fallback { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--border); }
+.rules-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.rules-chips .chip { cursor: pointer; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.link-button { border: none; background: none; padding: 0; color: var(--info); font-size: 12px; align-self: flex-start; }
+.check.small { font-size: 12px; align-items: center; }
+input.join { width: 70px; flex: none; padding: 1px 4px; }
+input.rule-name { font-weight: 600; width: auto; flex: 1; }
+.field-label { margin: 4px 0 0; }
 .mapping-head { display: flex; gap: 6px; align-items: center; }
-.mapping-head select { width: auto; }
+.mapping-head select { width: auto; min-width: 0; flex: 0 1 auto; }
+.row > select { width: auto; flex: none; }
 select.attr { width: 90px; flex: none; }
 select.add { color: var(--fg-muted); }
 select.add.small { width: auto; font-size: 12px; padding: 2px 4px; }

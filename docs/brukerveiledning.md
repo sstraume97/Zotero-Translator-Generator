@@ -78,6 +78,18 @@ Eksempelet under lager en translator for en rapportside med tittel, dato, rappor
 9. Kontroller *Forhåndsvisning*, og klikk **Legg til denne siden som test** under *Testcaser*.
 10. Klikk **Last ned .js** under *Kode*, og installer filen i Zotero (se [kapittel 7](#7-installere-og-teste-translatoren-i-zotero)).
 
+### Eksempel med flere dokumenttyper
+
+Regjeringen.no har NOU-er, proposisjoner, rundskriv, veiledninger og nyheter på samme nettsted, og metataggen `DC.Type` sier hva siden er. Slik settes det opp:
+
+1. Under *Elementtype og grunnlag*: velg **Flere dokumenttyper (regler)**.
+2. Gi den første regelen navnet «NOU», elementtype **Bok**, betingelsen *Verdi på siden passer med*, kilden *Metatagg* `DC.Type` og mønsteret `^nou$`.
+3. Legg til flere regler på samme måte (f.eks. «Rundskriv» → Statutt med `^(rundskriv|instruks|forskrift)$`), og velg **Standardtype** Nettside for sider som ikke passer.
+4. Legg til felt som vanlig. For felt som bare gjelder noen typer, f.eks. serien «Norges offentlige utredninger», velg regelen under **Gjelder for**.
+5. Under *Vedlegg*: legg til én rad for hoved-PDF-en (bare første treff) og én for vedleggene (alle treff, gjelder for NOU).
+
+Et ferdig oppsett for Regjeringen.no, Stortinget og Lovdata ligger i mappen [`examples/`](../examples/) og kan åpnes med **Åpne… → Fra fil**.
+
 ## 3. Sidepanelet i oversikt
 
 **Topplinjen** viser navnet på prosjektet og tre knapper:
@@ -162,20 +174,59 @@ Metadata som havner i translatorens JSON-hode.
 
 ### 5.2 Elementtype og grunnlag
 
+Seksjonen avgjør hvilken elementtype translatoren lager, og om den bygger på Embedded Metadata. Merket i overskriften viser hvilken typeregel siden du står på, treffer.
+
+![Typeregler for Regjeringen.no](screenshot-rules.png)
+
+#### Én elementtype eller flere dokumenttyper
+
+| Valg | Bruk |
+|---|---|
+| **Én elementtype** | Alle sider blir samme elementtype, f.eks. Rapport. Velg typen i listen **Elementtype**. Listen inneholder alle 37 elementtypene i Zoteros skjema (unntatt notat, vedlegg og kommentar). |
+| **Flere dokumenttyper (regler)** | Nettstedet har ulike typer dokumenter som skal lagres som ulike elementtyper, f.eks. NOU-er som bøker og rundskriv som statutter. Elementtypen bestemmes per side av *typeregler*. |
+
+#### Typeregler
+
+Hver regel er ett kort med disse innstillingene:
+
 | Innstilling | Beskrivelse |
 |---|---|
-| **Elementtype** | Typen element translatoren lager. Listen inneholder alle 37 elementtypene i Zoteros skjema (unntatt notat, vedlegg og kommentar), med navn på norsk eller engelsk. Elementtypen bestemmer hvilke felt og roller som er tilgjengelige i resten av panelet. |
-| **Start med Embedded Metadata (EM), og overstyr bare feltene nedenfor** | Når avkrysset, kjører translatoren først Embedded Metadata på siden og retter deretter bare opp feltene du har mappet. Se forklaringen under. |
+| **Navn** | Et beskrivende navn, f.eks. «NOU» eller «Rundskriv». Navnet vises i panelet og i valget «Gjelder for», og brukes i forenklet form (f.eks. `nou`) som nøkkel i den genererte koden. |
+| **Elementtype** | Elementtypen sider som passer med regelen, får. Flere regler kan ha samme elementtype, f.eks. NOU, proposisjon og melding som Bok, slik at de likevel kan få ulike felt. |
+| **Betingelse** | Hvordan regelen kjenner igjen sidene (se under). |
+| ↑ ↓ | Endrer rekkefølgen. **Den første regelen som passer, gjelder.** |
+| × | Fjerner regelen. |
+
+| Betingelse | Beskrivelse | Eksempel |
+|---|---|---|
+| **Verdi på siden passer med (regex)** | En verdi hentes fra siden med samme kilder som felt (element, metatagg, etikett, fast verdi, URL), og testes mot mønsteret. Store og små bokstaver behandles likt. | Metataggen `DC.Type` og mønsteret `^(nou\|proposisjon)$` |
+| **URL passer med (regex)** | Adressen testes mot mønsteret (skiller mellom store og små bokstaver). | `/Beslutninger/Lovvedtak/` |
+| **Element finnes** | Siden har et element som passer med selektoren. | `.case-header` |
+
+Et kort med grønn ramme og merket *passer med denne siden* er regelen som gjelder for siden du står på. Under reglene vises også *Denne siden: typeregel «…»* eller *standardtype*.
+
+**Sider som ikke passer med noen regel** kan enten **få standardtypen** (velges i **Standardtype**, f.eks. Nettside) eller **ikke gjenkjennes**. Det siste passer når translatoren bare skal virke på bestemte dokumenttyper.
+
+Når typeregler er i bruk, får felt, personer og vedlegg valget **Gjelder for** (se [5.3](#53-felt)). Hver regel vises som en knapp, i tillegg til *alle typer* og *Standardtype*. Uten valgte knapper gjelder innstillingen for alle typer.
+
+Går du tilbake til **Én elementtype**, fjernes reglene.
+
+#### Embedded Metadata
+
+| Innstilling | Beskrivelse |
+|---|---|
+| **Start med Embedded Metadata (EM), og overstyr bare feltene nedenfor** | Når avkrysset, kjører translatoren først Embedded Metadata på siden og retter deretter bare opp feltene du har mappet. |
 
 **Når bør EM brukes?** Når siden har standardiserte metatagger (typisk `citation_title`, `citation_author`, `DC.title` o.l.), henter EM som regel de fleste feltene riktig på egen hånd, og translatoren trenger bare å rette opp det EM gjør feil eller ikke finner. zotero/translators anbefaler denne fremgangsmåten når den er mulig. Panelet viser en grønn melding når siden ser ut til å egne seg for EM.
 
 Med EM avkrysset endres oppførselen slik:
 
 - Et mappet felt overstyrer EMs verdi **bare hvis translatoren finner en verdi** på siden. Finner den ingenting, beholdes EMs verdi. (Faste verdier overstyrer alltid.)
-- Hvis minst én personrad er fylt ut, erstattes EMs personer i sin helhet av dine.
+- Hvis minst én personrad gjelder for siden, erstattes EMs personer av dine.
 - Hvis emneord-selektoren er fylt ut, erstattes EMs emneord av dine.
-- EM legger selv til øyeblikksbilde og eventuell PDF. Er *Lagre øyeblikksbilde* skrudd av, fjernes EMs øyeblikksbilde. Er en PDF-lenke valgt, erstatter den EMs PDF.
+- EM legger selv til øyeblikksbilde og eventuell PDF. Er *Lagre øyeblikksbilde* skrudd av, fjernes EMs øyeblikksbilde. Gjelder en PDF-rad under *Vedlegg* for siden, fjernes EMs PDF.
 - `url` settes av EM og legges ikke til automatisk.
+- Med typeregler settes elementtypen på EM før EM kjøres.
 - Forhåndsvisningen viser bare dine egne felt, ikke det EM ville ha funnet.
 
 **Metadata på denne siden (N).** En sammenfoldet liste over alle metataggene på siden (`<meta name=…>` og `<meta property=…>`), med nøkkel og verdi. Tekniske tagger som `viewport`, `robots` og `theme-color` er utelatt. Velg et felt i nedtrekkslisten *Bruk for felt…* på en rad for å legge til en mapping som leser taggens `content`. Listen viser også om siden har JSON-LD (`<script type="application/ld+json">`). JSON-LD kan ikke mappes direkte i denne versjonen, men leses av Embedded Metadata.
@@ -184,7 +235,7 @@ Med EM avkrysset endres oppførselen slik:
 
 Hver mapping henter én verdi og legger den i ett felt på elementet.
 
-**Legge til et felt.** Velg et felt i nedtrekkslisten **Legg til felt…** nederst i seksjonen. Listen viser bare felt som finnes for den valgte elementtypen og ikke allerede er mappet. Elementvelgeren starter automatisk når feltet legges til.
+**Legge til et felt.** Velg et felt i nedtrekkslisten **Legg til felt…** nederst i seksjonen. Listen viser alle felt som finnes for minst én av elementtypene i bruk. Elementvelgeren starter automatisk når feltet legges til.
 
 **Automatiske oppryddinger.** Enkelte felt får en passende opprydding når de legges til:
 
@@ -197,21 +248,24 @@ Hver mapping henter én verdi og legger den i ett felt på elementet.
 
 **Hver feltrad** består av:
 
-- **Overskrift** med feltets navn på norsk/engelsk og det tekniske feltnavnet, en nedtrekksliste for **kilde** og × for å fjerne raden.
-- **Kildefelt**, som avhenger av valgt kilde (se under).
+- **Overskrift** med feltets navn på norsk/engelsk, det tekniske feltnavnet og × for å fjerne raden.
+- **Kilde**, med innstillinger som avhenger av kilden (se under).
+- **+ hvis tom, bruk …** (valgfritt): reservekilder, se under.
 - **Oppryddinger** (valgfritt).
-- **Verdi:** den ferdige verdien på siden du står på, etter opprydding. «(tom)» betyr at ingen verdi ble funnet. Er et regex-mønster i en opprydding ugyldig, vises feilmeldingen her i rødt.
+- **Gjelder for** (bare med typeregler).
+- **Verdi:** den ferdige verdien på siden du står på, etter reservekilder og opprydding. «(tom)» betyr at ingen verdi ble funnet. Er et regex-mønster i en opprydding ugyldig, vises feilmeldingen her i rødt. Gjelder ikke feltet for typen til siden du står på, står det *Gjelder ikke for typen til denne siden*, og raden vises nedtonet.
 
-En rad med rød ramme og teksten *Ikke et felt for denne elementtypen* betyr at feltet ikke finnes for den valgte elementtypen (typisk etter at elementtypen er endret). Raden beholdes, men blir utelatt fra koden.
+**Feltnavn og elementtyper.** Et felt oversettes automatisk til riktig navn for hver elementtype: *title* blir `nameOfAct` for statutter og `caseName` for saker, *date* blir `dateEnacted` for statutter, og *publisher* blir `institution` for rapporter. Finnes ikke feltet for en av typene raden gjelder for, står det *Ikke et felt for: …*; feltet utelates da for de typene. En rad med rød ramme og teksten *Ikke et felt for denne elementtypen* gjelder ingen av typene og blir utelatt fra koden.
 
-Mappes samme felt flere ganger (f.eks. via metatagglisten), gjelder den første raden; de øvrige ignoreres både i forhåndsvisningen og i koden.
+Mappes samme felt flere ganger for samme type, gjelder den første raden; de øvrige ignoreres både i forhåndsvisningen og i koden. Med typeregler kan det samme feltet derimot ha ulike rader for ulike typer.
 
 #### Kilder
 
 | Kilde | Beskrivelse | Innstillinger |
 |---|---|---|
-| **Element på siden** | Leser tekst eller et attributt fra et HTML-element. | CSS-selektor (med ⌖ og treffteller) og **Les** (se under). |
+| **Element på siden** | Leser tekst eller et attributt fra et HTML-element. | CSS-selektor (med ⌖ og treffteller), **Les**, **Ignorer elementer** og **Alle treff** (se under). |
 | **Metatagg** | Leser `content` fra en metatagg. | Nedtrekksliste over metataggene på siden. |
+| **Etikett i faktaboks** | Finner et element med teksten (f.eks. «Dato») og leser verdien ved siden av. Se under. | Etikettens tekst. |
 | **Fast verdi** | Samme tekst på alle sider, f.eks. utgiver eller sted. | Tekstfelt. |
 | **Sidens URL** | Adressen til siden. Nyttig sammen med *Hent ut (regex)*, f.eks. for å hente et ID-nummer fra adressen. | – |
 
@@ -227,7 +281,15 @@ Mappes samme felt flere ganger (f.eks. via metatagglisten), gjelder den første 
 
 Når et element velges med elementvelgeren, velges **Les** automatisk: `content` for metatagger, `datetime` hvis elementet har det (typisk `<time>`), `src` for bilder, `href` for feltet `url` når elementet er en lenke, og ellers tekst.
 
-Hvis selektoren treffer flere elementer, brukes det første.
+**Ignorer elementer** (bare for tekst, ikke sammen med *Alle treff*): en CSS-selektor for elementer *inni* treffet som skal fjernes før teksten leses, f.eks. `h2, .les-mer` for å fjerne en overskrift og en «Les mer»-lenke fra et sammendrag. Flere selektorer skilles med komma.
+
+**Alle treff, skilt med** (avkrysning): leser alle elementene selektoren treffer, og slår verdiene sammen med skilletegnet i feltet (standard `, `). Skriv `\n` for linjeskift, f.eks. for historikk i *Ekstra* (`extra`). Tomme verdier hoppes over. Uten avkrysning brukes det første treffet.
+
+**Etikett i faktaboks** leter etter et element (`dt`, `th`, `td`, `strong`, `b`, `label`, `span` eller `div`) med nøyaktig den oppgitte teksten, uten hensyn til store og små bokstaver og et eventuelt kolon på slutten. Verdien er teksten i elementet rett etter (`<dt>Dato</dt><dd>…</dd>`, `<th>Dato</th><td>…</td>`), eller, hvis det ikke finnes, resten av teksten i det omsluttende elementet (`<p><strong>Dato:</strong> 12. mars 2024</p>`). Kilden er nyttig når faktabokser mangler faste klasser, slik som på Lovdata.
+
+#### Reservekilder
+
+**+ hvis tom, bruk …** legger til en reservekilde under hovedkilden. Er hovedkilden tom på en side, prøves reservekildene i rekkefølge, og den første med verdi brukes. Oppryddingene gjelder resultatet. Eksempel: tittel fra `DC.Title`, reserve `og:title`, reserve `<title>`. En reservekilde fjernes med ×.
 
 #### Oppryddinger
 
@@ -236,7 +298,7 @@ Oppryddinger legges til med **+ opprydding** og utføres i rekkefølge ovenfra o
 | Opprydding | Virkning | Innstillinger | Eksempel |
 |---|---|---|---|
 | **Hent ut (regex)** | Beholder bare den delen av verdien som passer med mønsteret. Har mønsteret en gruppe i parentes, beholdes den første gruppen; ellers hele treffet. Ingen treff gir tom verdi. | mønster | `IS-\d+` på «Rapport IS-3021» → «IS-3021»; `IS-(\d+)` → «3021» |
-| **Erstatt (regex)** | Erstatter alle treff av mønsteret. `$1` osv. i erstatningen viser til grupper. | mønster, erstatning | `\s+-\s+Helsedirektoratet$` → «» fjerner «- Helsedirektoratet» på slutten |
+| **Erstatt (regex)** | Erstatter alle treff av mønsteret. `$1` osv. i erstatningen viser til grupper. En tom erstatning fjerner treffet. | mønster, erstatning | `\s+-\s+Helsedirektoratet$` → «» fjerner «- Helsedirektoratet» på slutten |
 | **Dato → ISO** | Gjør om en dato til `ÅÅÅÅ-MM-DD` (eller `ÅÅÅÅ-MM`/`ÅÅÅÅ`) med Zoteros `ZU.strToISO`. Forstår Zotero ikke datoen, beholdes den opprinnelige teksten. | – | «12. mars 2024» → «2024-03-12» |
 | **Rens DOI** | Plukker ut en DOI (`10.xxxx/…`) fra teksten. | – | «doi: https://doi.org/10.1000/xyz» → «10.1000/xyz» |
 | **Rens ISBN** | Plukker ut et ISBN-10 eller ISBN-13 og fjerner bindestreker. | – | «ISBN 978-82-8081-123-4» → «9788280811234» |
@@ -245,7 +307,9 @@ Oppryddinger legges til med **+ opprydding** og utføres i rekkefølge ovenfra o
 | **Legg til foran** | Setter tekst foran verdien. | tekst | «IS » + «3021» → «IS 3021» |
 | **Legg til bak** | Setter tekst etter verdien. | tekst | «3021» + «/2024» → «3021/2024» |
 
-Mønstrene er JavaScript-regulære uttrykk. Skråstrek (`/`) trenger ikke escapes. *Hent ut* skiller ikke mellom store og små bokstaver bare hvis mønsteret selv sier det (f.eks. `[Ii]S-\d+`).
+Mønstrene er JavaScript-regulære uttrykk. Skråstrek (`/`) trenger ikke escapes. *Hent ut* og *Erstatt* skiller mellom store og små bokstaver med mindre mønsteret selv sier noe annet (f.eks. `[Ii]S-\d+`).
+
+**Tips: verdier som tas bort.** En *Erstatt*-opprydding som gir tom verdi, gjør at feltet ikke settes. Det kan brukes til å fjerne kjente ubrukelige verdier, f.eks. `^regjeringen\.no$` for en utgiver som bare er nettstedets navn.
 
 ### 5.4 Personer
 
@@ -253,10 +317,12 @@ Personer (forfattere, redaktører, oversettere osv.) legges til med **+ Legg til
 
 | Innstilling | Beskrivelse |
 |---|---|
-| **Rolle** | Personens rolle, f.eks. Forfatter, Redaktør eller Oversetter. Listen viser rollene som finnes for elementtypen. |
+| **Rolle** | Personens rolle, f.eks. Forfatter, Redaktør eller Oversetter. Listen viser rollene som finnes for elementtypene i bruk. |
 | **Selektor** | Elementene som inneholder navnene. Hvert treff blir én person (eller flere, se *Del på*). |
+| **Les** | *tekst* (standard) eller et attributt: `content` for metatagger (f.eks. `meta[name="DC.Creator"]`), `title`, `alt`, `aria-label`. Velges automatisk når du peker på en metatagg. |
 | **Navneformat** | Hvordan navnet er skrevet på siden (se tabellen under). |
-| **Del på (regex)** | Brukes når flere navn står i samme element, f.eks. «Kari Nordmann, Ola Normann og Per Hansen». Teksten deles på mønsteret, og hver del blir én person. Tomme deler hoppes over. Store og små bokstaver behandles likt. |
+| **Del på (regex)** | Brukes når flere navn står i samme element, f.eks. «Kari Nordmann, Ola Normann og Per Hansen». Verdien deles på mønsteret, og hver del blir én person. Tomme deler hoppes over. Store og små bokstaver behandles likt. |
+| **Gjelder for** | Bare med typeregler, f.eks. departementet som institusjonell forfatter bare for rundskriv. |
 
 | Navneformat | Tolkning | Eksempel |
 |---|---|---|
@@ -281,18 +347,47 @@ Nederst på raden vises personene som ble funnet med denne rollen, og merket på
 
 | Innstilling | Beskrivelse |
 |---|---|
-| **Emneord-elementer** | Selektor for elementene som inneholder emneordene (typisk lenkene i en «Tema»- eller «Stikkord»-liste). Tekstinnholdet i hvert treff blir ett emneord. Elementvelgeren arbeider i modus *like elementer*. |
+| **Emneord-elementer** | Selektor for elementene som inneholder emneordene (typisk lenkene i en «Tema»- eller «Stikkord»-liste, eller metatagger som `meta[name="DC.Subject"]`). Hvert treff gir ett emneord, eller flere med *Del på*. Elementvelgeren arbeider i modus *like elementer*. |
+| **Les** | *tekst* (standard) eller et attributt (`content` for metatagger, `title`, `alt`). |
+| **Del på (regex)** | Deler hver verdi i flere emneord, f.eks. `,` for «Arbeidsliv, Forskning, Kultur». Tomme deler hoppes over. |
 
-La feltet stå tomt for å ikke hente emneord.
+Gjentatte metatagger (flere `<meta name="DC.Subject">`) gir ett emneord per tagg uten *Del på*. Emneordene som ble funnet, vises under innstillingene. La selektoren stå tom for å ikke hente emneord.
 
 ### 5.6 Vedlegg
 
 | Innstilling | Beskrivelse | Standardverdi |
 |---|---|---|
 | **Lagre øyeblikksbilde av siden** | Lagrer en kopi av nettsiden som vedlegg («Snapshot»). Siden er allerede lastet, så dette krever ingen ny nedlasting. | På |
-| **PDF-lenke** | Selektor for en lenke til fulltekst-PDF. Lenkemålet (`href`) lastes ned av Zotero og legges ved som «Full Text PDF». Adressen som ble funnet, vises under feltet. | Tom |
+| **Filer og lenker** | En liste over regler for filer og lenker som skal legges ved (se under). | Tom |
 
-zotero/translators anbefaler generiske vedleggsnavn («Snapshot», «Full Text PDF») uten nettstedets navn, og utvidelsen følger dette.
+Merket på seksjonsoverskriften viser hvor mange vedlegg siden du står på får, inkludert øyeblikksbildet.
+
+![Vedlegg for NOU 2026: 6](screenshot-files.png)
+
+#### Filer og lenker
+
+**+ Legg til fil eller lenke** lager en ny rad og starter elementvelgeren. Hver rad har disse innstillingene:
+
+| Innstilling | Beskrivelse |
+|---|---|
+| **Type** | PDF, Word, Excel, PowerPoint, EPUB, HTML, *Annen fil* eller *Bare lenke (ingen nedlasting)*. Typen bestemmer MIME-typen Zotero får, og dermed hvordan filen behandles. *Bare lenke* lagrer adressen som en lenke uten å laste ned noe. |
+| **Bare første treff / Alle treff** | Om bare den første passende adressen, eller alle, skal legges ved. |
+| **Selektor** | Elementene som har adressen, vanligvis lenker (f.eks. `a[href*="/contentassets/"]`). Merket viser hvor mange vedlegg raden gir på siden du står på. |
+| **Adresse fra** | `href` (standard) eller `src` leses som fullstendig adresse; `content`, `data-href` og `data-url` leses som attributt og gjøres om til fullstendig adresse ut fra sidens adresse. Bruk `content` for metatagger som `<meta name="citation_pdf_url">`. |
+| **Bare adresser som passer med (regex)** | Filtrerer adressene, uten hensyn til store og små bokstaver. **Filtrer på filendelse** fyller inn et filter for typen (f.eks. `\.pdf$` eller `\.docx?$`). Tomt filter tar med alle adresser. |
+| **Tittel fra lenketeksten / Fast tittel** | Tittelen hentes fra lenketeksten (f.eks. «Vedlegg 1: Forskernotat»), eller er alltid den faste tittelen. |
+| **Tittel (reserve) / Fast tittel** | Tittelen som brukes når lenken ikke har tekst (eller alltid, med fast tittel). Tomt felt gir standardtittelen for typen: «Full Text PDF», «Word Document», «Spreadsheet», «Presentation», «EPUB», «Full Text HTML», «Attachment» eller «Link». |
+| **Gjelder for** | Bare med typeregler. |
+
+Under raden vises vedleggene den gir på siden du står på, med tittel og filnavn.
+
+**Duplikater.** Samme adresse legges bare ved én gang, uansett hvor mange rader som finner den. Radene behandles i rekkefølge ovenfra, så den første raden som finner en adresse, bestemmer tittel og type. Det gjør det mulig å kombinere rader, f.eks. slik som for NOU-er på regjeringen.no:
+
+1. PDF, *bare første treff*, filter `\.pdf$`: hoveddokumentet.
+2. PDF, *alle treff*, filter `\.pdf$`, gjelder for NOU: alle vedleggene (hoveddokumentet er allerede tatt).
+3. Word, *bare første treff*, filter `\.docx$`.
+
+zotero/translators anbefaler generiske vedleggsnavn («Snapshot», «Full Text PDF») uten nettstedets navn. For eget bruk kan lenketekster som «Vedlegg 1: …» være mer informative. Om Zotero faktisk laster ned filene, avhenger av innstillingene i Zotero.
 
 ### 5.7 Gjenkjenning
 
@@ -320,6 +415,8 @@ Når både URL-mønster og element er satt, må begge være oppfylt.
 ### 5.8 Forhåndsvisning
 
 Viser elementet slik translatoren ville laget det fra siden du står på: elementtype, alle felt med verdi, personer, emneord og vedlegg. Forhåndsvisningen oppdateres automatisk når innstillingene endres, når du bytter fane og når siden lastes på nytt.
+
+Med typeregler gjelder forhåndsvisningen typen siden du står på, og merket i *Elementtype og grunnlag* viser hvilken regel som traff. Bytt til en side av en annen type for å kontrollere den.
 
 Forhåndsvisningen er omtrentlig:
 
@@ -354,7 +451,7 @@ Siden forhåndsvisningen er omtrentlig, bør testene kjøres og eventuelt oppdat
 | **Kopier** | Kopierer hele filen til utklippstavlen, f.eks. for å lime den inn i Scaffold. | – |
 | **Vis kode** / **Skjul kode** | Viser eller skjuler den ferdige filen. | Skjult |
 
-Inneholder innstillingene regulære uttrykk som ikke er gyldige (i target, URL-mønster, *Del på* eller oppryddinger), vises en oransje advarsel øverst i seksjonen med de aktuelle mønstrene. Filen kan fortsatt lastes ned, men translatoren vil feile i Zotero når den kommer til et ugyldig mønster.
+Inneholder innstillingene regulære uttrykk som ikke er gyldige (i target, URL-mønster, typeregler, *Del på*, oppryddinger eller adressefiltre), vises en oransje advarsel øverst i seksjonen med de aktuelle mønstrene. Filen kan fortsatt lastes ned, men translatoren vil feile i Zotero når den kommer til et ugyldig mønster.
 
 `lastUpdated` i hodet settes til tidspunktet koden ble laget (UTC). Zotero bruker dette feltet til å avgjøre om en translator er nyere enn den som er installert.
 

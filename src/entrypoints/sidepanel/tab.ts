@@ -46,9 +46,9 @@ export async function pageInfo(tabId: number): Promise<PageInfo | null> {
   }
 }
 
-export async function evaluateSpec(tabId: number, spec: TranslatorSpec, itemFields: string[]): Promise<EvaluateResponse | null> {
+export async function evaluateSpec(tabId: number, spec: TranslatorSpec): Promise<EvaluateResponse | null> {
   try {
-    return await sendTo<EvaluateResponse>(tabId, { type: 'evaluate', spec, itemFields });
+    return await sendTo<EvaluateResponse>(tabId, { type: 'evaluate', spec });
   } catch {
     return null;
   }

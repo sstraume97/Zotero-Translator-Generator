@@ -16,6 +16,8 @@ Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
 - [Redigere eksisterende translatorer](docs/redigere-eksisterende.md)
 - [Referanse for generert kode](docs/generert-kode.md)
 - [Feilsøking og spørsmål](docs/feilsoking.md)
+- [Zoteros translatorer: det som støttes](docs/zotero-translatorer.md)
+- [Støtte og veikart](docs/stotte-og-veikart.md)
 - [Utviklerveiledning](docs/utvikling.md)
 - [Endringslogg](CHANGELOG.md)
 
@@ -25,18 +27,25 @@ Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
   presentasjonsklasser og genererte klassenavn (`css-1x2y3z`, `mt-4` …), slik
   [Zoteros retningslinjer](https://github.com/zotero/translators/blob/master/AGENTS.md) anbefaler.
   For lister (forfattere, emneord, treff-lenker) generaliseres valget til alle like elementer.
+- **Flere dokumenttyper på samme nettsted.** Typeregler velger elementtype per side ut fra
+  adressen, et element eller en verdi (f.eks. `DC.Type` = «NOU» → Bok, «Rundskriv» → Statutt).
+  Felt, personer og vedlegg kan begrenses til bestemte typer, og feltnavn oversettes per type.
 - **Alle elementtyper og felt fra Zoteros skjema**, med norske eller engelske navn.
-- **Metatagger:** viser Highwire/Dublin Core/OpenGraph-tagger på siden og foreslår å bygge på
-  *Embedded Metadata* når siden har dem. Da overstyres bare feltene du mapper.
+- **Kilder:** elementer (tekst eller attributt, første eller alle treff, med elementer som
+  ignoreres), metatagger, etiketter i faktabokser («Dato: …»), faste verdier og sidens adresse,
+  med reservekilder når en verdi mangler. Embedded Metadata kan brukes som grunnlag.
 - **Opprydding:** hent ut med regex, erstatt, dato → ISO (`ZU.strToISO`), rens DOI/ISBN/ISSN,
   Title Case, prefiks/suffiks.
-- **Personer:** flere roller, «Fornavn Etternavn», «Etternavn, Fornavn» eller organisasjon, og
-  deling av én tekst på skilletegn.
-- **Gjenkjenning:** URL-mønster og/eller element som må finnes, og støtte for liste-/søkesider
+- **Personer og emneord** fra elementer eller metatagger, med deling på skilletegn.
+- **Flere vedlegg:** PDF, Word, Excel, EPUB, andre filer eller bare lenker, med adressefilter,
+  titler fra lenketeksten og uten duplikater.
+- **Gjenkjenning** med URL-mønster og/eller element, og liste-/søkesider
   (`getSearchResults` + `Zotero.selectItems`).
 - **Forhåndsvisning** av elementet mens du jobber, og **testcaser** fra sidene du besøker.
 - **Kode** som følger malen `.bin/templates/web.js` med riktig JSON-hode, lisensblokk og
-  `testCases`. Den kan lastes ned som `.js` eller kopieres.
+  `testCases`, og som går gjennom zotero/translators' lint. Den kan lastes ned som `.js` eller kopieres.
+
+Mappen [`examples/`](examples/) har ferdige oppsett for Regjeringen.no, Stortinget og Lovdata.
 
 ## Redigere eksisterende translatorer
 

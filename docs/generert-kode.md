@@ -1,6 +1,6 @@
 # Referanse for generert kode
 
-Dette dokumentet beskriver translatorfilene utvidelsen lager: filens oppbygning, hvilken kode hver innstilling gir, den innbakte innstillingsblokken og formatet på testcasene. Koden følger malen `.bin/templates/web.js` og konvensjonene i [zotero/translators](https://github.com/zotero/translators). Genererte filer er kontrollert mot ESLint-oppsettet repoet bruker ved innsending.
+Dette dokumentet beskriver translatorfilene utvidelsen lager: filens oppbygning, hvilken kode hver innstilling gir, den innbakte innstillingsblokken og formatet på testcasene. Koden følger malen `.bin/templates/web.js` og konvensjonene i [zotero/translators](https://github.com/zotero/translators). Genererte filer er kontrollert mot ESLint-oppsettet repoet bruker ved innsending. Utdragene under er laget av generatoren selv, for det meste fra [`examples/`](../examples/).
 
 ## Innhold
 
@@ -8,11 +8,14 @@ Dette dokumentet beskriver translatorfilene utvidelsen lager: filens oppbygning,
 2. [Hodet](#2-hodet)
 3. [Lisensblokken](#3-lisensblokken)
 4. [Funksjonene](#4-funksjonene)
-5. [Felt, personer, emneord og vedlegg](#5-felt-personer-emneord-og-vedlegg)
-6. [Embedded Metadata-varianten](#6-embedded-metadata-varianten)
-7. [Den innbakte innstillingsblokken](#7-den-innbakte-innstillingsblokken)
-8. [Testcasene](#8-testcasene)
-9. [Fullstendig eksempel](#9-fullstendig-eksempel)
+5. [Typeregler](#5-typeregler)
+6. [Felt](#6-felt)
+7. [Personer og emneord](#7-personer-og-emneord)
+8. [Vedlegg](#8-vedlegg)
+9. [Embedded Metadata-varianten](#9-embedded-metadata-varianten)
+10. [Hjelpefunksjoner](#10-hjelpefunksjoner)
+11. [Den innbakte innstillingsblokken](#11-den-innbakte-innstillingsblokken)
+12. [Testcasene](#12-testcasene)
 
 ---
 
@@ -24,10 +27,12 @@ En generert fil har disse delene, i denne rekkefølgen:
 |---|---|---|
 | Hode | JSON-objekt med translatorens metadata | Ja |
 | Lisensblokk | Kommentar med AGPL-lisensen og copyright-linje | Ja |
+| `ITEM_TYPES` og `getVariant` | Typereglene | Bare med typeregler |
 | `detectWeb` | Avgjør om og hvordan siden kan lagres | Ja |
 | `getSearchResults` | Finner treffene på listesider | Bare når *Liste-/søkesider* er på og *Treff-lenker* er fylt ut |
 | `doWeb` | Inngangspunktet når brukeren lagrer | Ja |
 | `scrape` | Lager elementet fra én side | Ja |
+| `getValueByLabel`, `getTextWithout` | Hjelpefunksjoner | Bare når kildene brukes |
 | Innstillingsblokk | Innstillingene som kommentar | Bare når *Bak inn innstillingene i filen* er på |
 | Testcaser | `var testCases = [...]` mellom faste markører | Ja (tom liste hvis ingen tester) |
 
@@ -37,10 +42,10 @@ Innrykk er tabulator, og strenger bruker enkle anførselstegn, som i zotero/tran
 
 ```json
 {
-	"translatorID": "00000000-0000-4000-8000-000000000000",
-	"label": "Eksempeldirektoratet",
-	"creator": "Kari Nordmann",
-	"target": "^https?://(www\\.)?example\\.no/",
+	"translatorID": "b7e3c1a2-5d4f-4e6a-9c8b-1f2e3d4c5b6a",
+	"label": "Regjeringen.no (eksempel)",
+	"creator": "Sondre Bogen-Straume",
+	"target": "^https?://www\\.regjeringen\\.no/",
 	"minVersion": "5.0",
 	"maxVersion": "",
 	"priority": 100,
@@ -72,7 +77,7 @@ I modusen *Behold den opprinnelige koden* hentes `translatorID`, `label`, `creat
 Standardblokken fra zotero/translators med GNU Affero General Public License, versjon 3 eller senere. Copyright-linjen lages av inneværende år og *Ditt navn*:
 
 ```
-Copyright © 2026 Kari Nordmann
+Copyright © 2026 Sondre Bogen-Straume
 ```
 
 Lisensen gjelder translatoren som lages. Den er den samme som for selve utvidelsen (AGPL-3.0 eller senere), men copyright-linjen i translatoren gjelder den som har laget translatoren.
@@ -81,7 +86,7 @@ Lisensen gjelder translatoren som lages. Den er den samme som for selve utvidels
 
 ### `detectWeb(doc, url)`
 
-Formen avhenger av innstillingene under *Gjenkjenning*. Når både URL-mønster og element er satt, kombineres de med `&&`.
+Formen avhenger av innstillingene under *Gjenkjenning* og av om typeregler er i bruk. Når både URL-mønster og element er satt, kombineres de med `&&`. Med én elementtype returneres typen direkte (`return 'report';`); med typeregler og standardtype returneres `ITEM_TYPES[getVariant(doc, url)]`; med typeregler uten standardtype kontrolleres regeltreffet først (se [kapittel 5](#5-typeregler)).
 
 **Ingen betingelser, ingen listesider** – alle sider innenfor target er enkeltsider:
 
@@ -103,6 +108,17 @@ function detectWeb(doc, url) {
 ```
 
 Skråstreker i mønsteret escapes automatisk i regex-literalen.
+
+**Element som må finnes, med typeregler** (Regjeringen.no):
+
+```js
+function detectWeb(doc, url) {
+	if (doc.querySelector('meta[name="DC.Title"]')) {
+		return ITEM_TYPES[getVariant(doc, url)];
+	}
+	return false;
+}
+```
 
 **URL-mønster, element og listesider:**
 
@@ -177,7 +193,7 @@ async function doWeb(doc, url) {
 }
 ```
 
-Merk at sider som hentes med `requestDocument`, er den statiske HTML-en fra serveren. Innhold som nettstedet legger til med JavaScript etter at siden er lastet, finnes ikke der. Se [Feilsøking](feilsoking.md#forhåndsvisningen-er-riktig-men-listesider-gir-tomme-elementer).
+Sider som hentes med `requestDocument`, er den statiske HTML-en fra serveren. Innhold som nettstedet legger til med JavaScript etter at siden er lastet, finnes ikke der. Se [Feilsøking](feilsoking.md#forhåndsvisningen-er-riktig-men-listesider-gir-tomme-elementer).
 
 ### `scrape(doc, url)`
 
@@ -186,37 +202,117 @@ Merk at sider som hentes med `requestDocument`, er den statiske HTML-en fra serv
 ```js
 async function scrape(doc, url = doc.location.href) {
 	let item = new Zotero.Item('report');
-	// felt, personer, emneord, vedlegg (se kapittel 5)
+	// felt, personer, emneord, vedlegg
 	item.complete();
 }
 ```
 
-**Med Embedded Metadata**, se [kapittel 6](#6-embedded-metadata-varianten).
+Med typeregler bestemmes elementtypen først:
 
-## 5. Felt, personer, emneord og vedlegg
+```js
+async function scrape(doc, url = doc.location.href) {
+	let variant = getVariant(doc, url);
+	let item = new Zotero.Item(ITEM_TYPES[variant] || 'webpage');
+	…
+}
+```
+
+`|| 'webpage'` er standardtypen og brukes også når en side fra en liste ikke passer med noen regel.
+
+**Med Embedded Metadata**, se [kapittel 9](#9-embedded-metadata-varianten).
+
+## 5. Typeregler
+
+Med typeregler får filen en tabell over elementtyper og en funksjon som finner regelen for siden. Nøkkelen for hver regel er regelens navn i små bokstaver, med æ/ø/å gjort om og andre tegn byttet ut med `_` (f.eks. «Avgjørelse» → `avgjorelse`). Standardtypen har nøkkelen `default`.
+
+```js
+var ITEM_TYPES = {
+	nou: 'book',
+	proposisjon: 'book',
+	melding: 'book',
+	rundskriv: 'statute',
+	dokument: 'document',
+	default: 'webpage'
+};
+
+function getVariant(doc) {
+	if (/^nou$/i.test(attr(doc, 'meta[name="DC.Type"]', 'content'))) return 'nou';
+	if (/^(budsjett)?proposisjon$/i.test(attr(doc, 'meta[name="DC.Type"]', 'content'))) return 'proposisjon';
+	…
+	return 'default';
+}
+```
+
+| Betingelse | Kode |
+|---|---|
+| URL passer med | `if (/\/Innstillinger\//.test(url)) return 'innstilling';` |
+| Element finnes | `if (doc.querySelector('.case-header')) return 'avgjorelse';` |
+| Verdi passer med | `if (/^nou$/i.test(<kilde>)) return 'nou';` (flagget `i`: ser bort fra store og små bokstaver) |
+
+- `getVariant` får parameteren `url` bare når en regel bruker adressen, fordi zotero/translators' lint ikke tillater ubrukte parametere. Kallene er alltid `getVariant(doc, url)`.
+- Skal sider uten regeltreff **ikke gjenkjennes**, mangler `default` i `ITEM_TYPES`, `getVariant` returnerer `''`, og `detectWeb` sjekker resultatet:
+
+```js
+	let variant = getVariant(doc, url);
+	if (variant) {
+		return ITEM_TYPES[variant];
+	}
+```
+
+### «Gjelder for» i koden
+
+Felt, personer og vedlegg som ikke gjelder alle typer, pakkes inn i en kontroll av `variant`. Påfølgende linjer med samme kontroll deler én blokk:
+
+```js
+	if (['nou', 'proposisjon', 'melding'].includes(variant)) {
+		item.shortTitle = attr(doc, 'meta[property="og:title"]', 'content');
+	}
+	if (variant == 'nou') {
+		item.series = 'Norges offentlige utredninger';
+		item.seriesNumber = (attr(doc, 'meta[property="og:title"]', 'content').match(/^NOU\s+(\d{4}:\s*\d+)/) || [])[1] || '';
+	}
+```
+
+**Feltnavn per type.** Et felt skrives med riktig navn for hver elementtype, og utelates for typer som ikke har det. En tittel som gjelder alle typene i Regjeringen.no-eksempelet, blir derfor to blokker, fordi statutter kaller feltet `nameOfAct`:
+
+```js
+	if (['nou', 'proposisjon', 'melding', 'dokument', 'default'].includes(variant)) {
+		item.title = (attr(doc, 'meta[name="DC.Title"]', 'content') || attr(doc, 'meta[property="og:title"]', 'content')).replace(/\s+-\s+/g, ' ');
+	}
+	if (variant == 'rundskriv') {
+		item.nameOfAct = (attr(doc, 'meta[name="DC.Title"]', 'content') || attr(doc, 'meta[property="og:title"]', 'content')).replace(/\s+-\s+/g, ' ');
+	}
+```
+
+## 6. Felt
 
 ### Kilder
 
-Tabellen viser koden uten Embedded Metadata (direkte tilordning). Feltet heter `title` i eksemplene.
+Tabellen viser koden uten Embedded Metadata (direkte tilordning).
 
 | Kilde | Kode |
 |---|---|
 | Element på siden, **tekst** | `item.title = ZU.trimInternal(text(doc, 'h1'));` |
+| Element på siden, tekst med **Ignorer elementer** | `item.abstractNote = getTextWithout(doc, '.snl-summary', 'h2, .snl-lastchanged');` |
+| Element på siden, **alle treff** | `item.extra = Array.from(doc.querySelectorAll('p.morTag_mf'), el => ZU.trimInternal(el.textContent)).filter(Boolean).join('\n');` |
 | Element på siden, `href` eller `src` | `item.url = (doc.querySelector('a.permalink')?.href \|\| '');` |
 | Element på siden, annet attributt | `item.date = attr(doc, 'time', 'datetime');` |
 | Metatagg | `item.title = attr(doc, 'meta[name="citation_title"]', 'content');` |
+| Etikett i faktaboks | `item.codeNumber = getValueByLabel(doc, 'Dato');` |
 | Fast verdi | `item.place = 'Oslo';` |
 | Sidens URL | `item.url = url;` |
+| Med reservekilder | `item.title = attr(doc, 'meta[name="DC.Title"]', 'content') \|\| attr(doc, 'meta[property="og:title"]', 'content');` |
 
 - `text()` og `attr()` er Zoteros egne hjelpefunksjoner. De returnerer tom streng når selektoren ikke treffer, og bruker det første treffet når den treffer flere.
 - `href` og `src` leses fra DOM-egenskapen og ikke fra attributtet, slik at relative lenker blir fullstendige adresser.
 - `ZU.trimInternal()` fjerner overflødige mellomrom og linjeskift fra teksten.
-- Uten Embedded Metadata legges `item.url = url;` til automatisk hvis elementtypen har feltet `url` og det ikke er mappet.
-- Felt som ikke finnes for elementtypen, utelates. Er et felt mappet flere ganger, brukes den første mappingen.
+- Med *alle treff* leses attributter med `el.getAttribute(…)` (eller `el.href`), og tomme verdier fjernes med `filter(Boolean)`.
+- Uten Embedded Metadata legges `item.url = url;` til automatisk for typer som har feltet `url`, når det ikke er mappet.
+- Felt som ikke finnes for elementtypen, utelates. Er et felt mappet flere ganger for samme type, brukes den første mappingen.
 
 ### Oppryddinger
 
-Oppryddinger legges rundt uttrykket i rekkefølge. `X` står for uttrykket foran (f.eks. `ZU.trimInternal(text(doc, 'dd.report-number'))`).
+Oppryddinger legges rundt uttrykket i rekkefølge. `X` står for uttrykket foran (kilden, eventuelt med reservekilder).
 
 | Opprydding | Kode |
 |---|---|
@@ -231,7 +327,7 @@ Oppryddinger legges rundt uttrykket i rekkefølge. `X` står for uttrykket foran
 | Legg til foran | `'IS ' + X` |
 | Legg til bak | `X + '/2024'` |
 
-- Er `X` ikke et enkelt funksjonskall eller en variabel, settes det i parentes, slik at rekkefølgen for operatorene blir riktig.
+- Er `X` ikke et enkelt funksjonskall eller en variabel, settes det i parentes, slik at rekkefølgen for operatorene blir riktig (f.eks. `(a || b).replace(…)`).
 - *Dato → ISO* bruker verdien to ganger (den opprinnelige teksten beholdes hvis Zotero ikke forstår datoen). Verdien legges derfor først i en variabel med samme navn som feltet:
 
 ```js
@@ -240,6 +336,8 @@ item.date = ZU.strToISO(date) || date;
 ```
 
 - Strenger escapes (`'`, `\`, linjeskift), og regex-mønstre skrives som literaler der skråstreker escapes. Et ugyldig mønster skrives i stedet som `new RegExp('…')`, slik at resten av filen fortsatt er gyldig JavaScript. Feilen oppstår da først når Zotero kjører linjen, og panelet varsler om det (se [Brukerveiledning](brukerveiledning.md#510-kode)).
+
+## 7. Personer og emneord
 
 ### Personer
 
@@ -262,7 +360,16 @@ for (let creator of doc.querySelectorAll('.author')) {
 }
 ```
 
-Med **Del på (regex)** (her `,|\bog\b`) legges en indre løkke til. Mønsteret får flagget `i` (store og små bokstaver behandles likt), og tomme deler hoppes over:
+Med **Les** satt til et attributt (her `content` fra en metatagg):
+
+```js
+for (let creator of doc.querySelectorAll('meta[name="DC.Creator"]')) {
+	let name = ZU.trimInternal(creator.getAttribute('content') || '');
+	if (name) item.creators.push({ lastName: name, creatorType: 'author', fieldMode: 1 });
+}
+```
+
+Med **Del på (regex)** (her `,|\bog\b`) legges en indre løkke til. Mønsteret får flagget `i`, og tomme deler hoppes over:
 
 ```js
 for (let creator of doc.querySelectorAll('.editors')) {
@@ -276,24 +383,71 @@ for (let creator of doc.querySelectorAll('.editors')) {
 ### Emneord
 
 ```js
+// Tekst fra hvert element
 for (let tag of doc.querySelectorAll('ul.tags a')) {
 	item.tags.push(ZU.trimInternal(tag.textContent));
 }
-```
 
-### Vedlegg
-
-```js
-item.attachments.push({ title: 'Snapshot', document: doc });
-let pdfURL = doc.querySelector('a.download')?.href;
-if (pdfURL) {
-	item.attachments.push({ url: pdfURL, title: 'Full Text PDF', mimeType: 'application/pdf' });
+// Attributt, delt på komma
+for (let tag of doc.querySelectorAll('meta[name="DC.Subject"]')) {
+	for (let name of (tag.getAttribute('content') || '').split(/,/)) {
+		name = ZU.trimInternal(name);
+		if (name) item.tags.push(name);
+	}
 }
 ```
 
-Øyeblikksbildet bruker den allerede lastede siden (`document: doc`), slik zotero/translators anbefaler, og krever ingen ny nedlasting.
+## 8. Vedlegg
 
-## 6. Embedded Metadata-varianten
+Øyeblikksbildet bruker den allerede lastede siden, slik zotero/translators anbefaler:
+
+```js
+item.attachments.push({ title: 'Snapshot', document: doc });
+```
+
+Filer og lenker gir én løkke per rad. Et felles sett (`seen`) sørger for at samme adresse bare legges ved én gang:
+
+```js
+let seen = new Set();
+for (let link of doc.querySelectorAll('a[href*="/contentassets/"]')) {
+	let fileURL = link.href;
+	if (!fileURL || seen.has(fileURL) || !/\.pdf$/i.test(fileURL)) continue;
+	seen.add(fileURL);
+	item.attachments.push({ url: fileURL, title: ZU.trimInternal(link.textContent) || 'Fulltekst PDF', mimeType: 'application/pdf' });
+	break;
+}
+if (variant == 'nou') {
+	for (let link of doc.querySelectorAll('a[href*="/contentassets/"]')) {
+		…
+		item.attachments.push({ url: fileURL, title: ZU.trimInternal(link.textContent) || 'Vedlegg PDF', mimeType: 'application/pdf' });
+	}
+}
+```
+
+| Innstilling | Kode |
+|---|---|
+| *Bare første treff* | `break;` etter første vedlegg |
+| *Alle treff* | ingen `break` |
+| *Adresse fra* `href`/`src` | `let fileURL = link.href;` / `link.src` |
+| *Adresse fra* annet attributt | `let fileURL = link.getAttribute('content');` og `if (fileURL) fileURL = new URL(fileURL, url).href;` |
+| *Bare adresser som passer med* | `!/…/i.test(fileURL)` i `continue`-betingelsen |
+| *Tittel fra lenketeksten* | `title: ZU.trimInternal(link.textContent) \|\| 'Reserve'` |
+| *Fast tittel* | `title: 'Fulltekst (PDF)'` |
+| *Bare lenke* | `{ url: fileURL, title: …, mimeType: 'text/html', snapshot: false }` |
+| *Annen fil* | ingen `mimeType` |
+
+| Type | `mimeType` | Standardtittel |
+|---|---|---|
+| PDF | `application/pdf` | Full Text PDF |
+| Word | `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | Word Document |
+| Excel | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` | Spreadsheet |
+| PowerPoint | `application/vnd.openxmlformats-officedocument.presentationml.presentation` | Presentation |
+| EPUB | `application/epub+zip` | EPUB |
+| HTML | `text/html` | Full Text HTML |
+| Annen fil | (ingen) | Attachment |
+| Bare lenke | `text/html` med `snapshot: false` | Link |
+
+## 9. Embedded Metadata-varianten
 
 Med *Start med Embedded Metadata* på lastes Embedded Metadata (ID `951c027d-74ac-47d4-a107-9c3069ab7b48`) inn og kjøres på siden. Elementtypen settes på EM-objektet, og dine felt legges inn i `itemDone`-håndtereren før elementet lagres. Dette er mønsteret zotero/translators anbefaler for sider med standardiserte metatagger.
 
@@ -318,11 +472,10 @@ async function scrape(doc, url = doc.location.href) {
 		for (let tag of doc.querySelectorAll('ul.tags a')) {
 			item.tags.push(ZU.trimInternal(tag.textContent));
 		}
-		item.attachments = item.attachments.filter(a => a.title != 'Snapshot');
 		item.attachments = item.attachments.filter(a => a.mimeType != 'application/pdf');
-		let pdfURL = doc.querySelector('a.download')?.href;
-		if (pdfURL) {
-			item.attachments.push({ url: pdfURL, title: 'Full Text PDF', mimeType: 'application/pdf' });
+		let seen = new Set();
+		for (let link of doc.querySelectorAll('a.download')) {
+			…
 		}
 		item.complete();
 	});
@@ -333,21 +486,52 @@ async function scrape(doc, url = doc.location.href) {
 }
 ```
 
-Forskjeller fra varianten uten EM:
+Med typeregler står `let variant = getVariant(doc, url);` først i `scrape`, `em.itemType = ITEM_TYPES[variant] || 'webpage';`, og håndtereren bruker `variant` på samme måte som uten EM.
 
 | Del | Uten EM | Med EM |
 |---|---|---|
 | Felt fra siden | Tilordnes direkte | Tilordnes bare hvis verdien ikke er tom (`if (title) item.title = title;`), slik at EMs verdi beholdes ellers |
 | Faste verdier | Tilordnes | Tilordnes (overstyrer alltid) |
 | `url` | Legges til automatisk | Settes av EM |
-| Personer | Legges til | `item.creators = [];` først, så dine personer erstatter EMs |
+| Personer | Legges til | `item.creators = [];` først (for typene personradene gjelder), så dine personer erstatter EMs |
 | Emneord | Legges til | `item.tags = [];` først |
 | Øyeblikksbilde | Legges til hvis på | EM legger det til; fjernes med `filter` hvis av |
-| PDF | Legges til hvis funnet | EMs PDF fjernes, og din legges til hvis funnet |
+| PDF | Legges til fra vedleggsradene | EMs PDF fjernes når en PDF-rad gjelder, og radene legges til |
 
-Linjene for personer, emneord og vedlegg tas bare med når de tilhørende innstillingene er brukt.
+## 10. Hjelpefunksjoner
 
-## 7. Den innbakte innstillingsblokken
+Tas bare med når de brukes, og står etter `scrape`.
+
+**Etikett i faktaboks:**
+
+```js
+function getValueByLabel(doc, label) {
+	label = label.toLowerCase();
+	for (let el of doc.querySelectorAll('dt, th, td, strong, b, label, span, div')) {
+		if (ZU.trimInternal(el.textContent).replace(/:$/, '').toLowerCase() != label) continue;
+		if (el.nextElementSibling) return ZU.trimInternal(el.nextElementSibling.textContent);
+		let rest = ZU.trimInternal(el.parentNode.textContent.replace(el.textContent, ''));
+		if (rest) return rest.replace(/^:\s*/, '');
+	}
+	return '';
+}
+```
+
+**Tekst uten bestemte underelementer:**
+
+```js
+function getTextWithout(doc, selector, exclude) {
+	let el = doc.querySelector(selector);
+	if (!el) return '';
+	el = el.cloneNode(true);
+	for (let child of el.querySelectorAll(exclude)) child.remove();
+	return ZU.trimInternal(el.textContent);
+}
+```
+
+Elementet klones, slik at selve dokumentet ikke endres.
+
+## 11. Den innbakte innstillingsblokken
 
 Når *Bak inn innstillingene i filen* er på, legges innstillingene inn som en kommentar mellom koden og testcasene:
 
@@ -369,19 +553,21 @@ Når *Bak inn innstillingene i filen* er på, legges innstillingene inn som en k
 | `codeHash` | Kontrollsum (FNV-1a, 32 bit) av koden etter lisensblokken, med linjeskift normalisert. Brukes til å oppdage om koden er endret for hånd etter at den ble generert. |
 | `spec` | Alle innstillingene i panelet, se tabellen under. |
 
-Innholdet i `spec`:
+Innholdet i `spec` (formatversjon 2, fra utvidelsens versjon 0.3.0):
 
 | Nøkkel | Innhold |
 |---|---|
-| `version` | Formatversjon for innstillingene (nå `1`). |
+| `version` | Formatversjon for innstillingene (`2`). Filer med versjon `1` (utvidelsens 0.1–0.2) migreres automatisk ved åpning. |
 | `meta` | `translatorID`, `label`, `creator`, `target`, `priority`. |
-| `itemType` | Elementtypen. |
+| `itemType` | Elementtypen, eller standardtypen med typeregler. |
+| `typeRules` | Liste over regler: `id`, `name`, `itemType`, `condition` (`kind` = `url` med `pattern`, `exists` med `selector`, eller `value` med `source` og `pattern`). |
+| `ruleFallback` | `default` (sider uten treff får `itemType`) eller `none` (gjenkjennes ikke). |
 | `useEM` | Om Embedded Metadata brukes. |
 | `detection` | `urlPattern` og `selector`. |
-| `fields` | Liste over felt: `id`, `field`, `source` (`kind` = `selector` med `selector` og `attribute`, `constant` med `value`, eller `url`) og `transforms` (liste med `kind` og eventuelle `pattern`, `replacement` eller `value`). |
-| `creators` | Liste over personrader: `id`, `creatorType`, `selector`, `split`, `nameFormat` (`firstLast`, `lastFirst` eller `single`). |
-| `tagSelector` | Selektoren for emneord. |
-| `attachments` | `snapshot` (sann/usann) og `pdfSelector`. |
+| `fields` | Liste over felt: `id`, `field`, `source`, `fallbacks` (liste med kilder), `transforms` og `rules` (regel-ID-er; tom = alle). En kilde har `kind` = `selector` (med `selector`, `attribute` og eventuelt `all`, `join`, `exclude`), `label` (med `label`), `constant` (med `value`) eller `url`. Oppryddinger har `kind` og eventuelt `pattern`, `replacement` eller `value`. |
+| `creators` | Liste over personrader: `id`, `creatorType`, `selector`, `attribute`, `split`, `nameFormat` (`firstLast`, `lastFirst` eller `single`), `rules`. |
+| `tags` | `selector`, `attribute`, `split`. |
+| `attachments` | `snapshot` (sann/usann) og `files`: liste med `id`, `selector`, `attribute`, `all`, `urlFilter`, `kind` (`pdf`, `word`, `excel`, `powerpoint`, `epub`, `html`, `other`, `link`), `titleFrom` (`text` eller `fixed`), `title`, `rules`. |
 | `multiple` | `enabled` og `rowSelector`. |
 | `testUrls` | Adresser brukt som eksempelsider. |
 
@@ -391,7 +577,7 @@ Når filen åpnes igjen, leses hodet på nytt og går foran `meta` i blokken. En
 
 Blokken bør ikke være med i filer som sendes inn til zotero/translators.
 
-## 8. Testcasene
+## 12. Testcasene
 
 Testcasene skrives mellom de faste markørene som Zotero og Scaffold leser:
 
@@ -426,105 +612,6 @@ var testCases = [
 
 - **Enkeltsider** får forhåndsvisningen som forventet element. **Listesider** får `"items": "multiple"`.
 - Feltene sorteres som zotero/translators' verktøy gjør det: først `itemType`, tittelfelt, `creators` og datofelt, deretter øvrige felt alfabetisk, til slutt `attachments`, `tags`, `notes` og `seeAlso`.
-- Vedlegg skrives bare med `title` og `mimeType`, emneord som `{ "tag": "…" }`, og personer med `firstName`, `lastName` og `creatorType` (eller `fieldMode: 1`).
+- Vedlegg skrives med `title`, `mimeType` og eventuelt `snapshot: false`; emneord som `{ "tag": "…" }`; personer med `firstName`, `lastName` og `creatorType` (eller `fieldMode: 1`).
 - `libraryCatalog` tas med (lik translatorens navn, unntatt for Nettside), fordi Zotero legger det til. `accessDate` tas ikke med.
 - Tester fra en fil som er åpnet, skrives ut uendret med mindre de oppdateres i panelet.
-
-## 9. Fullstendig eksempel
-
-Innstillinger: elementtype Rapport; tittel, sammendrag (metatagg), dato (Dato → ISO), rapportnummer (Hent ut `IS-\d+`), ISBN (Rens ISBN), fast institusjon og sted; forfattere (Fornavn Etternavn) og redaktører (Etternavn, Fornavn, delt på `;`); emneord; øyeblikksbilde og PDF; URL-mønster og element; listesider.
-
-```js
-{
-	"translatorID": "00000000-0000-4000-8000-000000000000",
-	"label": "Eksempeldirektoratet",
-	"creator": "Kari Nordmann",
-	"target": "^https?://(www\\.)?example\\.no/",
-	"minVersion": "5.0",
-	"maxVersion": "",
-	"priority": 100,
-	"inRepository": true,
-	"translatorType": 4,
-	"browserSupport": "gcsibv",
-	"lastUpdated": "2026-09-23 10:00:00"
-}
-
-/*
-	***** BEGIN LICENSE BLOCK *****
-	(se kapittel 3)
-	***** END LICENSE BLOCK *****
-*/
-
-function detectWeb(doc, url) {
-	if (/\/rapporter\/[^/]+/.test(url) && doc.querySelector('article.publication')) {
-		return 'report';
-	}
-	else if (getSearchResults(doc, true)) {
-		return 'multiple';
-	}
-	return false;
-}
-
-function getSearchResults(doc, checkOnly) {
-	var items = {};
-	var found = false;
-	var rows = doc.querySelectorAll('ul.results h3 > a');
-	for (let row of rows) {
-		let href = row.href;
-		let title = ZU.trimInternal(row.textContent);
-		if (!href || !title) continue;
-		if (checkOnly) return true;
-		found = true;
-		items[href] = title;
-	}
-	return found ? items : false;
-}
-
-async function doWeb(doc, url) {
-	if (detectWeb(doc, url) == 'multiple') {
-		let items = await Zotero.selectItems(getSearchResults(doc, false));
-		if (!items) return;
-		for (let url of Object.keys(items)) {
-			await scrape(await requestDocument(url));
-		}
-	}
-	else {
-		await scrape(doc, url);
-	}
-}
-
-async function scrape(doc, url = doc.location.href) {
-	let item = new Zotero.Item('report');
-	item.title = ZU.trimInternal(text(doc, 'article h1.publication-title'));
-	item.abstractNote = attr(doc, 'meta[name="description"]', 'content');
-	let date = ZU.trimInternal(text(doc, 'dd.published'));
-	item.date = ZU.strToISO(date) || date;
-	item.reportNumber = (ZU.trimInternal(text(doc, 'dd.report-number')).match(/IS-\d+/) || [])[0] || '';
-	item.ISBN = ZU.cleanISBN(ZU.trimInternal(text(doc, 'dd.isbn'))) || '';
-	item.institution = 'Eksempel\'s direktorat';
-	item.place = 'Oslo';
-	item.url = url;
-	for (let creator of doc.querySelectorAll('ul.authors li.author')) {
-		item.creators.push(ZU.cleanAuthor(ZU.trimInternal(creator.textContent), 'author'));
-	}
-	for (let creator of doc.querySelectorAll('p.editors span.names')) {
-		for (let name of creator.textContent.split(/;/i)) {
-			name = ZU.trimInternal(name);
-			if (name) item.creators.push(ZU.cleanAuthor(name, 'editor', true));
-		}
-	}
-	for (let tag of doc.querySelectorAll('ul.tags a')) {
-		item.tags.push(ZU.trimInternal(tag.textContent));
-	}
-	item.attachments.push({ title: 'Snapshot', document: doc });
-	let pdfURL = doc.querySelector('a.download')?.href;
-	if (pdfURL) {
-		item.attachments.push({ url: pdfURL, title: 'Full Text PDF', mimeType: 'application/pdf' });
-	}
-	item.complete();
-}
-
-/** BEGIN TEST CASES **/
-var testCases = [ … ]
-/** END TEST CASES **/
-```

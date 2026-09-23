@@ -42,7 +42,7 @@ Søker i filnavnene i det offentlige [zotero/translators](https://github.com/zot
 
 | Filtype | Kjennetegn | Resultat ved åpning |
 |---|---|---|
-| **Laget med utvidelsen, med innbakte innstillinger** | Filen inneholder blokken `/** BEGIN TRANSLATOR GENERATOR SPEC **` (se [Referanse for generert kode](generert-kode.md#7-den-innbakte-innstillingsblokken)). | Innstillingene gjenopprettes nøyaktig. |
+| **Laget med utvidelsen, med innbakte innstillinger** | Filen inneholder blokken `/** BEGIN TRANSLATOR GENERATOR SPEC **` (se [Referanse for generert kode](generert-kode.md#11-den-innbakte-innstillingsblokken)). | Innstillingene gjenopprettes nøyaktig. |
 | **Alle andre** (håndskrevne, fra zotero/translators, eller laget med utvidelsen uten innbakte innstillinger) | Ingen innstillingsblokk. | Koden analyseres, og kjente mønstre gjøres om til innstillinger. |
 
 Filer som er laget med utvidelsen uten innbakte innstillinger, gjenkjennes som regel fullstendig, fordi utvidelsen kjenner igjen sin egen kode. Da er det bare de tilfeldige ID-ene på radene som skiller seg fra originalen, og koden som genereres på nytt, blir identisk.
@@ -79,6 +79,7 @@ Meldingen er grønn når translatoren ble gjenkjent fullstendig, og oransje når
 | *Bruker XPath.* | Koden bruker `ZU.xpath`, `ZU.xpathText` eller `document.evaluate`. |
 | *Kaller import-/søketranslatorer (RIS, BibTeX, DOI …).* | Koden laster en import- eller søketranslator. |
 | *Velger mellom flere elementtyper.* | Koden kan lage elementer av ulike typer. Utvidelsen velger den første den finner. |
+| *Typeregler som ikke ble forstått.* | `getVariant`/`ITEM_TYPES` finnes, men har en form som ikke kan leses. |
 | *Gjenkjenningslogikk som ikke ble forstått.* | En betingelse i `detectWeb` passer ikke med noe kjent mønster. |
 | *Trefflistelogikk som ikke ble forstått.* | `getSearchResults` finnes, men uten en `querySelectorAll` med fast selektor. |
 | *Feltverdier som ikke ble forstått: felt, felt* | Feltene tilordnes med uttrykk som ikke kan representeres, f.eks. funksjonskall til hjelpefunksjoner, beregninger eller `text()` med indeks. |
@@ -91,7 +92,7 @@ Meldingen er grønn når translatoren ble gjenkjent fullstendig, og oransje når
 
 Meldingen kan lukkes med ×. Den vises ikke igjen for prosjektet, men advarslene påvirker ikke noe annet enn standardvalget for lagringsmodus.
 
-Erfaringsmessig bruker de fleste translatorene i zotero/translators minst én av teknikkene over. En gjennomkjøring av alle 700 web-translatorene i repoet viste at utvidelsen kunne lese alle uten feil, fant felt eller personer i 387 av dem, men kunne gjenskape bare 2 fullstendig. Det er forventet: den visuelle editoren dekker translatorer som leser verdier direkte fra siden, mens mer avanserte translatorer fortsatt må vedlikeholdes som kode.
+Erfaringsmessig bruker de fleste translatorene i zotero/translators minst én av teknikkene over. En gjennomkjøring av alle 700 web-translatorene i repoet (september 2026, versjon 0.3.0) viste at utvidelsen kunne lese alle uten feil, fant felt, personer eller vedlegg i 405 av dem, men kunne gjenskape bare 2 fullstendig. Det er forventet: den visuelle editoren dekker translatorer som leser verdier direkte fra siden, mens mer avanserte translatorer fortsatt må vedlikeholdes som kode.
 
 ## 5. To måter å lagre på
 
@@ -120,7 +121,7 @@ Bruk dette når importmeldingen var oransje og du vil beholde logikken som ikke 
 
 ## 6. Hva som gjenkjennes i håndskrevet kode
 
-Koden analyseres som et syntakstre (med [acorn](https://github.com/acornjs/acorn)), ikke med tekstsøk. Formatering, kommentarer og variabelnavn spiller derfor ingen rolle. Mønstrene under er de samme som utvidelsen selv genererer, pluss vanlige varianter i håndskrevne translatorer.
+Koden analyseres som et syntakstre (med [acorn](https://github.com/acornjs/acorn)), ikke med tekstsøk. Formatering, kommentarer og variabelnavn spiller derfor ingen rolle. Mønstrene under er de samme som utvidelsen selv genererer, pluss vanlige varianter i håndskrevne translatorer. Variabler slås opp der de er deklarert, så to løkker eller blokker som bruker samme variabelnavn, blandes ikke sammen.
 
 ### Elementtype og grunnlag
 
@@ -133,9 +134,25 @@ Koden analyseres som et syntakstre (med [acorn](https://github.com/acornjs/acorn
 
 Finnes ingen elementtype, brukes Nettside (`webpage`).
 
+### Typeregler
+
+Typeregler gjenkjennes når koden har utvidelsens form: en tabell `var ITEM_TYPES = { nøkkel: 'type', … }` og en funksjon `getVariant(doc[, url])` med én `if (…) return 'nøkkel';` per regel.
+
+| Mønster i `getVariant` | Gir |
+|---|---|
+| `if (/mønster/.test(url)) return 'nøkkel';` | Regel med betingelsen *URL passer med* |
+| `if (doc.querySelector('sel')) return 'nøkkel';` | Regel med betingelsen *Element finnes* |
+| `if (/mønster/i.test(<verdi>)) return 'nøkkel';` | Regel med betingelsen *Verdi passer med*; verdien gjenkjennes som en feltkilde |
+| `return 'default';` til slutt | Sider uten treff får standardtypen (`ITEM_TYPES.default`) |
+| `return '';` til slutt | Sider uten treff gjenkjennes ikke; standardtypen hentes fra `ITEM_TYPES[variant] \|\| 'type'` |
+
+Regelens navn blir nøkkelen (f.eks. `nou`). Blokker av typen `if (variant == 'nou') { … }` og `if (['a', 'b'].includes(variant)) { … }` gir **Gjelder for** på felt, personer og vedlegg inni dem.
+
+Håndskrevne translatorer som velger type på andre måter (f.eks. en egen `classifyDocument()`), gir advarselen *Hjelpefunksjoner* og eventuelt *Velger mellom flere elementtyper*.
+
 ### Gjenkjenning (`detectWeb`)
 
-Den første `if`-setningen som returnerer en elementtype (ikke `'multiple'`), analyseres. Betingelser kombinert med `&&` leses hver for seg:
+Den første `if`-setningen som returnerer en elementtype (ikke `'multiple'`), eller som returnerer `ITEM_TYPES[…]`, analyseres. Betingelser kombinert med `&&` leses hver for seg:
 
 | Betingelse | Gir |
 |---|---|
@@ -162,6 +179,10 @@ Alle tilordninger av typen `item.felt = …` gjenkjennes, uansett hva variabelen
 | `attr(doc, 'sel', 'attributt')` | Element på siden, attributt |
 | `doc.querySelector('sel')?.href` / `.src` | Element på siden, `href`/`src` |
 | `doc.querySelector('sel')?.textContent` / `.innerText` | Element på siden, tekst |
+| `Array.from(doc.querySelectorAll('sel'), el => …).filter(Boolean).join('skilletegn')` | Element på siden, *alle treff* |
+| `getTextWithout(doc, 'sel', 'ignorer')` | Element på siden, tekst med *Ignorer elementer* |
+| `getValueByLabel(doc, 'Etikett')` | Etikett i faktaboks |
+| `a \|\| b \|\| c` (der hver del er en kilde uten opprydding) | Kilde med reservekilder |
 | `ZU.trimInternal(x)`, `ZU.trim(x)`, `x.trim()` | (ingen opprydding; teksten trimmes alltid) |
 | `ZU.strToISO(x)`, også `ZU.strToISO(x) \|\| x` | Dato → ISO |
 | `ZU.cleanDOI(x)`, `ZU.cleanISBN(x)`, `ZU.cleanISSN(x)` | Rens DOI/ISBN/ISSN |
@@ -174,7 +195,7 @@ Alle tilordninger av typen `item.felt = …` gjenkjennes, uansett hva variabelen
 
 `Zotero.Utilities.navn` gjenkjennes på samme måte som `ZU.navn`. Oppryddinger kan være nestet i hverandre i vilkårlig rekkefølge.
 
-Feltnavn oversettes mellom basisfelt og typespesifikke felt i Zoteros skjema: `item.publisher` på en rapport blir `institution`, `item.number` blir `reportNumber` osv.
+Feltnavn oversettes mellom basisfelt og typespesifikke felt i Zoteros skjema: `item.publisher` på en rapport blir `institution`, `item.number` blir `reportNumber` osv. Med typeregler vurderes feltet mot typene blokken gjelder for.
 
 Uten Embedded Metadata droppes `item.url = url`, siden utvidelsen legger det til automatisk.
 
@@ -188,16 +209,27 @@ En `push` til `item.creators` gjenkjennes når den står inni en løkke over `do
 | `item.creators.push(ZU.cleanAuthor(navn, 'author', true))` | Etternavn, Fornavn |
 | `item.creators.push({ lastName: navn, creatorType: 'author', fieldMode: 1 })` | Organisasjon / ett felt |
 
-En indre løkke over `….split(/mønster/)` gir **Del på (regex)**. Rollen hentes fra den andre parameteren eller `creatorType`.
+En indre løkke over `….split(/mønster/)` gir **Del på (regex)**. `el.getAttribute('content')` på løkkevariabelen gir **Les** = `content`. Rollen hentes fra den andre parameteren eller `creatorType`.
 
-### Emneord og vedlegg
+### Emneord
+
+`item.tags.push(…)` inni en løkke over `doc.querySelectorAll('selektor')` gir **Emneord-elementer**, med attributt og deling på samme måte som for personer.
+
+### Vedlegg
 
 | Mønster | Gir |
 |---|---|
-| `item.tags.push(…)` inni en løkke over `doc.querySelectorAll('selektor')` | Emneord-elementer |
 | `item.attachments.push({ title: 'Snapshot', … })` eller `{ document: doc, … }` | Lagre øyeblikksbilde på |
-| `item.attachments.push({ url: <selektor-href>, mimeType: 'application/pdf', … })` | PDF-lenke |
 | `item.attachments = item.attachments.filter(… 'Snapshot' …)` (med EM) | Lagre øyeblikksbilde av |
+| Løkke over `doc.querySelectorAll('sel')` med `let fileURL = link.href` (eller `link.getAttribute('x')` og `new URL(…, url).href`) og `item.attachments.push({ url: fileURL, … })` | Vedleggsrad. `break` i løkken gir *Bare første treff*; `/mønster/i.test(fileURL)` gir adressefilteret |
+| `push({ url: doc.querySelector('sel')?.href, mimeType: 'application/pdf', … })`, også via en variabel | Vedleggsrad, bare første treff |
+| `title: 'Tekst'` | Fast tittel (standardtittelen for typen gir tom tittel) |
+| `title: ZU.trimInternal(link.textContent) \|\| 'Tekst'` | Tittel fra lenketeksten, med reserve |
+| `mimeType` | Type (PDF, Word, Excel, PowerPoint, EPUB, HTML); uten `mimeType`: *Annen fil*; `text/html` med `snapshot: false`: *Bare lenke* |
+
+### Migrering fra eldre versjoner
+
+Filer og prosjekter fra utvidelsens versjon 0.1–0.2 (innstillingsformat 1) gjøres automatisk om til det nye formatet når de åpnes. Den gamle *PDF-lenken* blir en vedleggsrad (PDF, bare første treff, fast tittel), og *Emneord-elementer* beholdes med tekst og uten deling. Filen på disk endres ikke før du laster ned en ny versjon.
 
 ## 7. Typiske arbeidsflyter
 

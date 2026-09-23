@@ -6,7 +6,19 @@
 
 /** Where a value comes from on the page. */
 export type ValueSource =
-  | { kind: 'selector'; selector: string; attribute: string } // attribute '' = text content
+  | {
+      kind: 'selector';
+      selector: string;
+      /** '' = text content; `href`/`src` are resolved to absolute URLs */
+      attribute: string;
+      /** Read every match and join them with `join` instead of using the first match. */
+      all?: boolean;
+      join?: string;
+      /** Text only: descendants matching this selector are removed before reading (e.g. headings, "read more" links). */
+      exclude?: string;
+    }
+  /** The value next to a label in a fact box, e.g. `<dt>Dato</dt><dd>…</dd>` or `<strong>Dato:</strong> …` */
+  | { kind: 'label'; label: string }
   | { kind: 'constant'; value: string }
   | { kind: 'url' };
 
@@ -25,7 +37,11 @@ export interface FieldMapping {
   id: string;
   field: string;
   source: ValueSource;
+  /** Tried in order when the source gives an empty value. */
+  fallbacks: ValueSource[];
   transforms: Transform[];
+  /** Type rule ids this mapping applies to; empty = all. */
+  rules: string[];
 }
 
 export type NameFormat = 'firstLast' | 'lastFirst' | 'single';
@@ -34,9 +50,27 @@ export interface CreatorMapping {
   id: string;
   creatorType: string;
   selector: string;
-  /** When set, the text of each match is split on this regex source (e.g. `,|\band\b`). */
+  /** '' = text content, otherwise an attribute such as `content` (meta tags). */
+  attribute: string;
+  /** When set, the value of each match is split on this regex source (e.g. `,|\band\b`). */
   split: string;
   nameFormat: NameFormat;
+  rules: string[];
+}
+
+/** How a type rule recognises its pages. */
+export type RuleCondition =
+  | { kind: 'url'; pattern: string }
+  | { kind: 'exists'; selector: string }
+  /** A value on the page (e.g. the `DC.Type` meta tag) matches `pattern`, case-insensitively. */
+  | { kind: 'value'; source: ValueSource; pattern: string };
+
+/** One kind of document on the site ("NOU", "Rundskriv" …) and its Zotero item type. */
+export interface TypeRule {
+  id: string;
+  name: string;
+  itemType: string;
+  condition: RuleCondition;
 }
 
 export interface TranslatorMeta {
@@ -60,27 +94,74 @@ export interface MultipleConfig {
   rowSelector: string;
 }
 
+export type FileKind = 'pdf' | 'word' | 'excel' | 'powerpoint' | 'epub' | 'html' | 'other' | 'link';
+
+export interface FileAttachment {
+  id: string;
+  /** Elements holding the file address (usually links). */
+  selector: string;
+  /** '' = `href` (or `src`); another attribute such as `content` is resolved against the page URL. */
+  attribute: string;
+  /** Every match, or only the first one. */
+  all: boolean;
+  /** Only addresses matching this regex (case-insensitive); empty = all. */
+  urlFilter: string;
+  kind: FileKind;
+  /** Title from the link text (with `title` as fallback), or always `title`. */
+  titleFrom: 'text' | 'fixed';
+  /** Empty = the default title for the kind. */
+  title: string;
+  rules: string[];
+}
+
 export interface Attachments {
   snapshot: boolean;
-  /** Selector for a PDF link; empty = no PDF. */
-  pdfSelector: string;
+  files: FileAttachment[];
+}
+
+export interface TagConfig {
+  selector: string;
+  /** '' = text content */
+  attribute: string;
+  /** Split each value on this regex, e.g. `,` for "A, B, C"; empty = no split. */
+  split: string;
 }
 
 export interface TranslatorSpec {
-  version: 1;
+  version: 2;
   meta: TranslatorMeta;
+  /** The item type, or the default type when type rules are used. */
   itemType: string;
+  /** Rules that choose the item type per page, first match wins. Empty = always `itemType`. */
+  typeRules: TypeRule[];
+  /** With type rules: pages matching no rule get `itemType` ('default') or are not detected ('none'). */
+  ruleFallback: 'default' | 'none';
   /** Run Embedded Metadata first and only override the mapped fields. */
   useEM: boolean;
   detection: Detection;
   fields: FieldMapping[];
   creators: CreatorMapping[];
-  tagSelector: string;
+  tags: TagConfig;
   attachments: Attachments;
   multiple: MultipleConfig;
   /** Example pages used for generated test cases. */
   testUrls: string[];
 }
+
+/** MIME types, default titles and file extensions per file kind. */
+export const FILE_KINDS: Record<FileKind, { mimeType: string; title: string; extensions: string }> = {
+  pdf: { mimeType: 'application/pdf', title: 'Full Text PDF', extensions: 'pdf' },
+  word: { mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', title: 'Word Document', extensions: 'docx?' },
+  excel: { mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', title: 'Spreadsheet', extensions: 'xlsx?' },
+  powerpoint: { mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', title: 'Presentation', extensions: 'pptx?' },
+  epub: { mimeType: 'application/epub+zip', title: 'EPUB', extensions: 'epub' },
+  html: { mimeType: 'text/html', title: 'Full Text HTML', extensions: 'html?' },
+  other: { mimeType: '', title: 'Attachment', extensions: '' },
+  link: { mimeType: 'text/html', title: 'Link', extensions: '' },
+};
+
+/** Key of the default variant (no rule matched). */
+export const DEFAULT_VARIANT = 'default';
 
 export const EM_TRANSLATOR_ID = '951c027d-74ac-47d4-a107-9c3069ab7b48';
 
@@ -117,7 +198,7 @@ export function labelFromUrl(pageUrl: string): string {
 
 export function newSpec(pageUrl = '', creator = ''): TranslatorSpec {
   return {
-    version: 1,
+    version: 2,
     meta: {
       translatorID: uuid(),
       label: pageUrl ? labelFromUrl(pageUrl) : 'New Translator',
@@ -126,13 +207,82 @@ export function newSpec(pageUrl = '', creator = ''): TranslatorSpec {
       priority: 100,
     },
     itemType: 'webpage',
+    typeRules: [],
+    ruleFallback: 'default',
     useEM: false,
     detection: { urlPattern: '', selector: '' },
     fields: [],
     creators: [],
-    tagSelector: '',
-    attachments: { snapshot: true, pdfSelector: '' },
+    tags: { selector: '', attribute: '', split: '' },
+    attachments: { snapshot: true, files: [] },
     multiple: { enabled: false, rowSelector: '' },
     testUrls: pageUrl ? [pageUrl] : [],
   };
+}
+
+export function newFileAttachment(partial: Partial<FileAttachment> = {}): FileAttachment {
+  return {
+    id: uid(),
+    selector: '',
+    attribute: '',
+    all: false,
+    urlFilter: '',
+    kind: 'pdf',
+    titleFrom: 'fixed',
+    title: '',
+    rules: [],
+    ...partial,
+  };
+}
+
+/**
+ * Brings a spec from any earlier format (stored projects, embedded blocks in
+ * translator files) up to the current one. Idempotent.
+ */
+export function migrateSpec(input: any): TranslatorSpec {
+  const spec = structuredClone(input ?? {});
+  const base = newSpec();
+  spec.meta = { ...base.meta, ...(spec.meta ?? {}) };
+  spec.itemType ??= base.itemType;
+  spec.typeRules ??= [];
+  spec.ruleFallback ??= 'default';
+  spec.useEM ??= false;
+  spec.detection = { ...base.detection, ...(spec.detection ?? {}) };
+  spec.fields = (spec.fields ?? []).map((f: any) => ({ fallbacks: [], rules: [], transforms: [], ...f }));
+  spec.creators = (spec.creators ?? []).map((c: any) => ({ attribute: '', split: '', nameFormat: 'firstLast', rules: [], ...c }));
+  // v1: tagSelector → tags
+  if (!spec.tags) spec.tags = { selector: spec.tagSelector ?? '', attribute: '', split: '' };
+  delete spec.tagSelector;
+  // v1: attachments.pdfSelector → one PDF file row
+  const att = spec.attachments ?? {};
+  const files: FileAttachment[] = (att.files ?? []).map((f: any) => newFileAttachment(f));
+  if (att.pdfSelector) files.unshift(newFileAttachment({ selector: att.pdfSelector }));
+  spec.attachments = { snapshot: att.snapshot ?? true, files };
+  spec.multiple = { ...base.multiple, ...(spec.multiple ?? {}) };
+  spec.testUrls ??= [];
+  spec.version = 2;
+  return spec as TranslatorSpec;
+}
+
+/** Stable, readable keys for rules in generated code (`nou`, `rundskriv` …); the default is `default`. */
+export function variantKeys(rules: TypeRule[]): Map<string, string> {
+  const keys = new Map<string, string>();
+  const used = new Set([DEFAULT_VARIANT]);
+  for (const r of rules) {
+    let key =
+      r.name
+        .toLowerCase()
+        .replace(/æ/g, 'ae')
+        .replace(/[øö]/g, 'o')
+        .replace(/[åä]/g, 'a')
+        .normalize('NFKD')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'type';
+    if (/^\d/.test(key)) key = `t_${key}`;
+    let unique = key;
+    for (let i = 2; used.has(unique); i++) unique = `${key}_${i}`;
+    used.add(unique);
+    keys.set(r.id, unique);
+  }
+  return keys;
 }

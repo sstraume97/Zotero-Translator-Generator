@@ -69,6 +69,20 @@ Forhåndsvisningen forstår vanlige norske og engelske formater (`12.03.2024`, `
 
 Et av mønstrene i target, URL-mønsteret, *Del på* eller en opprydding kan ikke tolkes som regulært uttrykk, ofte fordi en parentes eller hakeparentes mangler (`IS-(\d+` i stedet for `IS-(\d+)`). Mønstrene listes i advarselen under *Kode*. Rett dem før du laster ned translatoren. Tegn med spesiell betydning (`. * + ? ( ) [ ] { } | ^ $ \`) må escapes med `\` når de skal matches bokstavelig.
 
+### Siden får feil elementtype
+
+Med typeregler gjelder den første regelen som passer. Kontroller i *Elementtype og grunnlag* hvilken regel som har merket *passer med denne siden*, og flytt mer spesifikke regler over mer generelle med ↑. Husk at *Verdi passer med* tester hele verdien når mønsteret har `^` og `$`: `^nou$` passer med «NOU», men ikke med «NOU 2026: 6». Er det ingen regel som passer, får siden standardtypen (eller gjenkjennes ikke, avhengig av innstillingen).
+
+### Et felt er nedtonet og viser «Gjelder ikke for typen til denne siden»
+
+Feltet er begrenset til andre typeregler under **Gjelder for**. Det er riktig oppførsel; gå til en side av en av disse typene for å kontrollere verdien, eller velg *alle typer*.
+
+### Et vedlegg mangler
+
+- Kontroller at adressefilteret passer med adressen. Filteret `\.pdf$` treffer ikke adresser som ender på `.pdf?download=1` eller mangler filendelse; bruk f.eks. `\.pdf` eller `/download/`.
+- Samme adresse legges bare ved én gang. Har en rad over allerede tatt adressen, vises den ikke under den neste.
+- Med *Bare første treff* tas bare den første passende adressen.
+
 ### Et felt har rød ramme
 
 Feltet finnes ikke for den valgte elementtypen, typisk etter at elementtypen er endret. Fjern raden eller velg en elementtype som har feltet. Raden blir utelatt fra koden.

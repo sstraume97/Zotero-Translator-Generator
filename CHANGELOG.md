@@ -6,6 +6,31 @@ Formatet følger [Keep a Changelog](https://keepachangelog.com/no/1.1.0/), og ve
 
 ## [Ikke utgitt]
 
+## [0.3.0] – 2026-09-23
+
+Bygd på translatorene for Regjeringen.no, Stortinget og Lovdata, som bruker flere dokumenttyper og flere vedlegg.
+
+### Lagt til
+
+- **Typeregler:** elementtype per side ut fra adressen, et element eller en verdi på siden (f.eks. metataggen `DC.Type`), med standardtype eller «ikke gjenkjent» for sider uten treff.
+- **«Gjelder for»:** felt, personer og vedlegg kan begrenses til bestemte typeregler. Feltnavn oversettes automatisk per elementtype (`title` → `nameOfAct` for statutter o.l.).
+- **Flere vedlegg:** en liste med rader for PDF, Word, Excel, PowerPoint, EPUB, HTML, andre filer og lenker, med alle/første treff, adressefilter, tittel fra lenketeksten, adresse fra attributt (f.eks. metatagg) og fjerning av duplikater.
+- **Nye kilder og valg for felt:** etikett i faktaboks, alle treff slått sammen med skilletegn, ignorerte underelementer, og reservekilder («hvis tom, bruk …»).
+- Personer og emneord kan leses fra attributter (f.eks. metatagger), og emneord kan deles på skilletegn.
+- Eksempelfiler i `examples/` for Regjeringen.no, Stortinget og Lovdata.
+- Dokumentasjon: [Zoteros translatorer: det som støttes](docs/zotero-translatorer.md) og [Støtte og veikart](docs/stotte-og-veikart.md), og oppdatert brukerveiledning, referanse og utviklerveiledning.
+
+### Endret
+
+- Innstillingsformatet er versjon 2. Prosjekter og filer fra 0.1–0.2 migreres automatisk; PDF-lenken blir en vedleggsrad.
+- Påfølgende kode med samme typebetingelse samles i én blokk.
+- Importøren gjenkjenner typeregler, «Gjelder for»-blokker, vedleggsløkker og de nye kildene, og slår opp variabler der de er deklarert.
+
+### Rettet
+
+- Importøren kunne blande sammen variabler med samme navn i ulike blokker (f.eks. `fileURL` i to vedleggsløkker).
+- `getVariant` får ikke parameteren `url` når ingen regel bruker den, slik zotero/translators' lint krever.
+
 ## [0.2.0] – 2026-09-23
 
 ### Endret
@@ -37,6 +62,7 @@ Første versjon.
 - Åpning av eksisterende translatorer fra fil, fra Zotero på maskinen og fra zotero/translators på GitHub, med innbakte innstillinger og modusen «behold den opprinnelige koden».
 - Lagring av prosjekter i utvidelsen.
 
-[Ikke utgitt]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.2.0...HEAD
+[Ikke utgitt]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sstraume97/Zotero-Translator-Generator/releases/tag/v0.1.0

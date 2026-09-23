@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Sondre Bogen-Straume
 
-// Field and creator mapping sections of the side panel.
+// Field and creator mapping sections of the side panel, and the shared source editor.
 
 import type { Evaluation } from '@/lib/evaluate';
+import { variantsOf } from '@/lib/generator';
 import { t } from '@/lib/i18n';
 import type { PageInfo, PickedElement } from '@/lib/messages';
-import { uid, type CreatorMapping, type FieldMapping, type NameFormat, type Transform, type TranslatorSpec } from '@/lib/model';
-import { creatorTypeLabel, fieldLabel } from '@/lib/schema';
+import { DEFAULT_VARIANT, uid, type CreatorMapping, type FieldMapping, type NameFormat, type Transform, type TranslatorSpec, type ValueSource } from '@/lib/model';
+import { creatorTypeLabel, fieldLabel, itemTypeLabel, resolveField } from '@/lib/schema';
 import { Alternatives, Field, Section, SelectorInput } from './components';
 import type { PickApi } from './App';
 
-type UpdateSpec = (fn: (s: TranslatorSpec) => void) => void;
+export type UpdateSpec = (fn: (s: TranslatorSpec) => void) => void;
 
 const ATTRIBUTES = ['', 'href', 'src', 'content', 'datetime', 'title', 'alt', 'value'];
 
@@ -36,7 +37,7 @@ function defaultTransforms(field: string): Transform[] {
   return [];
 }
 
-function defaultAttribute(field: string, p: PickedElement): string {
+export function defaultAttribute(field: string, p: PickedElement): string {
   const has = (a: string) => p.attributes.some((x) => x.name === a);
   if (p.tag === 'meta') return 'content';
   if (has('datetime')) return 'datetime';
@@ -45,16 +46,181 @@ function defaultAttribute(field: string, p: PickedElement): string {
   return '';
 }
 
-type SourceUi = 'selector' | 'meta' | 'constant' | 'url';
+// --- "Applies to" (type rules) --------------------------------------------------
 
-function sourceUi(m: FieldMapping): SourceUi {
-  if (m.source.kind === 'selector') return m.source.selector.startsWith('meta[') ? 'meta' : 'selector';
-  return m.source.kind;
+/** Chips to limit a mapping to some type rules; nothing selected = all. Hidden without rules. */
+export function RulesChips(props: { spec: TranslatorSpec; value: string[]; onChange: (v: string[]) => void }) {
+  if (!props.spec.typeRules.length) return null;
+  const options = [
+    ...props.spec.typeRules.map((r) => ({ id: r.id, name: r.name || itemTypeLabel(r.itemType) })),
+    ...(props.spec.ruleFallback === 'default' ? [{ id: DEFAULT_VARIANT, name: t.defaultRule }] : []),
+  ];
+  const toggle = (id: string) =>
+    props.onChange(props.value.includes(id) ? props.value.filter((x) => x !== id) : [...props.value, id]);
+  return (
+    <div class="rules-chips">
+      <span class="hint">{t.appliesTo}:</span>
+      <button type="button" class={`chip ${props.value.length ? '' : 'on'}`} onClick={() => props.onChange([])}>
+        {t.allTypes}
+      </button>
+      {options.map((o) => (
+        <button type="button" class={`chip ${props.value.includes(o.id) ? 'on' : ''}`} onClick={() => toggle(o.id)}>
+          {o.name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// --- Source editor ----------------------------------------------------------------
+
+type SourceUi = 'selector' | 'meta' | 'label' | 'constant' | 'url';
+
+function sourceUi(s: ValueSource): SourceUi {
+  if (s.kind === 'selector') return s.selector.startsWith('meta[') ? 'meta' : 'selector';
+  return s.kind;
+}
+
+/** Editor for one value source: element, meta tag, fact box label, fixed value or page URL. */
+export function SourceEditor(props: {
+  source: ValueSource;
+  onChange: (s: ValueSource) => void;
+  pickKey: string;
+  field?: string;
+  page: PageInfo | null;
+  tabId?: number;
+  pickApi: PickApi;
+  matches?: number | null;
+  /** Offer "all matches, joined" (fields only). */
+  allowAll?: boolean;
+  onRemove?: () => void;
+}) {
+  const { source, pickApi } = props;
+  const ui = sourceUi(source);
+  const picked = pickApi.lastPick[props.pickKey];
+  const attrOptions = [...new Set([...ATTRIBUTES, ...(picked?.attributes.map((a) => a.name) ?? []), source.kind === 'selector' ? source.attribute : ''])];
+  const set = (s: ValueSource) => props.onChange(s);
+
+  return (
+    <div class="source">
+      <div class="row">
+        <select
+          value={ui}
+          onChange={(e) => {
+            const v = (e.target as HTMLSelectElement).value as SourceUi;
+            if (v === 'constant') set({ kind: 'constant', value: '' });
+            else if (v === 'url') set({ kind: 'url' });
+            else if (v === 'label') set({ kind: 'label', label: '' });
+            // A meta source is a `meta[...]` selector; start with the first tag on the page
+            else if (v === 'meta') set({ kind: 'selector', selector: props.page?.meta[0]?.selector ?? 'meta[name=""]', attribute: 'content' });
+            else set({ kind: 'selector', selector: '', attribute: '' });
+          }}
+        >
+          <option value="selector">{t.sourceSelector}</option>
+          <option value="meta">{t.sourceMeta}</option>
+          <option value="label">{t.sourceLabel}</option>
+          <option value="constant">{t.sourceConstant}</option>
+          <option value="url">{t.sourceUrl}</option>
+        </select>
+        {props.onRemove && (
+          <button type="button" class="icon" title={t.remove} onClick={props.onRemove}>×</button>
+        )}
+      </div>
+
+      {source.kind === 'selector' && ui === 'meta' && (
+        <select value={source.selector} onChange={(e) => set({ ...source, selector: (e.target as HTMLSelectElement).value, attribute: 'content' })}>
+          <option value="">{t.chooseMeta}</option>
+          {source.selector && !props.page?.meta.some((x) => x.selector === source.selector) && <option value={source.selector}>{source.selector}</option>}
+          {props.page?.meta.map((x) => <option value={x.selector}>{x.key}: {x.value.slice(0, 50)}</option>)}
+        </select>
+      )}
+
+      {source.kind === 'selector' && ui === 'selector' && (
+        <>
+          <div class="row">
+            <SelectorInput
+              value={source.selector}
+              tabId={props.tabId}
+              count={props.matches}
+              picking={pickApi.picking === props.pickKey}
+              onInput={(v) => set({ ...source, selector: v })}
+              onPick={() =>
+                pickApi.start(props.pickKey, source.all ? 'similar' : 'single', (p) =>
+                  set({ ...source, selector: p.candidates[0].selector, attribute: defaultAttribute(props.field ?? '', p) }),
+                )
+              }
+            />
+            <select
+              class="attr"
+              title={t.attribute}
+              value={source.attribute}
+              onChange={(e) => {
+                let v = (e.target as HTMLSelectElement).value;
+                if (v === '*') v = prompt(t.attrOther) ?? '';
+                set({ ...source, attribute: v });
+              }}
+            >
+              {attrOptions.map((a) => <option value={a}>{a || t.attrText}</option>)}
+              <option value="*">{t.attrOther}</option>
+            </select>
+          </div>
+          <Alternatives candidates={picked?.candidates} current={source.selector} tabId={props.tabId} onChoose={(sel) => set({ ...source, selector: sel })} />
+        </>
+      )}
+
+      {source.kind === 'selector' && ui === 'selector' && !source.attribute && !source.all && (
+        <input
+          class="mono small"
+          placeholder={t.excludePlaceholder}
+          title={t.exclude}
+          value={source.exclude ?? ''}
+          onInput={(e) => {
+            const v = (e.target as HTMLInputElement).value;
+            const next = { ...source };
+            if (v) next.exclude = v;
+            else delete next.exclude;
+            set(next);
+          }}
+        />
+      )}
+
+      {source.kind === 'selector' && props.allowAll && (
+        <label class="check small">
+          <input type="checkbox" checked={!!source.all} onChange={(e) => set({ ...source, all: (e.target as HTMLInputElement).checked, join: source.join ?? ', ' })} />
+          {t.allMatches}
+          {source.all && (
+            <input
+              class="mono join"
+              value={(source.join ?? ', ').replace(/\n/g, '\\n')}
+              onInput={(e) => set({ ...source, join: (e.target as HTMLInputElement).value.replace(/\\n/g, '\n') })}
+            />
+          )}
+        </label>
+      )}
+
+      {source.kind === 'label' && (
+        <input value={source.label} placeholder={t.labelText} onInput={(e) => set({ kind: 'label', label: (e.target as HTMLInputElement).value })} />
+      )}
+
+      {source.kind === 'constant' && (
+        <input value={source.value} placeholder={t.value} onInput={(e) => set({ kind: 'constant', value: (e.target as HTMLInputElement).value })} />
+      )}
+    </div>
+  );
+}
+
+// --- Fields -------------------------------------------------------------------------
+
+/** Every field valid for at least one of the spec's item types, in schema order. */
+export function allFieldsFor(spec: TranslatorSpec, fieldsFor: (type: string) => string[]): string[] {
+  const out: string[] = [];
+  for (const v of variantsOf(spec)) for (const f of fieldsFor(v.itemType)) if (!out.includes(f)) out.push(f);
+  return out;
 }
 
 export function FieldsSection(props: {
   spec: TranslatorSpec;
-  itemFields: string[];
+  allFields: string[];
   updateSpec: UpdateSpec;
   evaluation: Evaluation | null;
   page: PageInfo | null;
@@ -62,13 +228,11 @@ export function FieldsSection(props: {
   pickApi: PickApi;
 }) {
   const { spec, updateSpec } = props;
-  const used = new Set(spec.fields.map((f) => f.field));
-  const available = props.itemFields.filter((f) => !used.has(f));
 
   const addField = (field: string) => {
     const id = uid();
     updateSpec((s) => {
-      s.fields.push({ id, field, source: { kind: 'selector', selector: '', attribute: '' }, transforms: defaultTransforms(field) });
+      s.fields.push({ id, field, source: { kind: 'selector', selector: '', attribute: '' }, fallbacks: [], transforms: defaultTransforms(field), rules: [] });
     });
     // Start picking right away: the common case
     props.pickApi.start(id, 'single', (p) =>
@@ -82,13 +246,7 @@ export function FieldsSection(props: {
   return (
     <Section title={t.secFields} open badge={<span class="count">{spec.fields.length}</span>}>
       {spec.fields.map((m, i) => (
-        <FieldRow
-          key={m.id}
-          m={m}
-          index={i}
-          valid={props.itemFields.includes(m.field) || m.field === 'url'}
-          {...props}
-        />
+        <FieldRow key={m.id} m={m} index={i} {...props} />
       ))}
       <select
         class="add"
@@ -100,7 +258,7 @@ export function FieldsSection(props: {
         }}
       >
         <option value="">{t.addField}</option>
-        {available.map((f) => <option value={f}>{fieldLabel(f)} ({f})</option>)}
+        {props.allFields.map((f) => <option value={f}>{fieldLabel(f)} ({f})</option>)}
       </select>
     </Section>
   );
@@ -109,112 +267,78 @@ export function FieldsSection(props: {
 function FieldRow(props: {
   m: FieldMapping;
   index: number;
-  valid: boolean;
+  spec: TranslatorSpec;
   updateSpec: UpdateSpec;
   evaluation: Evaluation | null;
   page: PageInfo | null;
   tabId?: number;
   pickApi: PickApi;
 }) {
-  const { m, updateSpec, pickApi } = props;
+  const { m, spec, updateSpec } = props;
   const result = props.evaluation?.fields.find((f) => f.id === m.id);
   const edit = (fn: (f: FieldMapping) => void) =>
     updateSpec((s) => {
       const f = s.fields.find((x) => x.id === m.id);
       if (f) fn(f);
     });
-  const ui = sourceUi(m);
-  const picked = pickApi.lastPick[m.id];
-  const attrOptions = [...new Set([...ATTRIBUTES, ...(picked?.attributes.map((a) => a.name) ?? []), m.source.kind === 'selector' ? m.source.attribute : ''])];
+
+  // Which of the applicable item types can't take this field?
+  const types = [...new Set(variantsOf(spec).filter((v) => !m.rules.length || m.rules.includes(v.ruleId)).map((v) => v.itemType))];
+  const invalid = types.filter((type) => !resolveField(type, m.field));
+  const valid = invalid.length < types.length;
 
   return (
-    <div class={`mapping ${props.valid ? '' : 'invalid'}`}>
+    <div class={`mapping ${valid ? '' : 'invalid'} ${result?.inactive ? 'inactive' : ''}`}>
       <div class="mapping-head">
         <strong>{fieldLabel(m.field)}</strong>
         <span class="mono hint">{m.field}</span>
         <span class="spacer" />
-        <select
-          value={ui}
-          onChange={(e) => {
-            const v = (e.target as HTMLSelectElement).value as SourceUi;
-            edit((f) => {
-              if (v === 'constant') f.source = { kind: 'constant', value: '' };
-              else if (v === 'url') f.source = { kind: 'url' };
-              // A meta source is a `meta[...]` selector; start with the first tag on the page
-              else if (v === 'meta') f.source = { kind: 'selector', selector: props.page?.meta[0]?.selector ?? 'meta[name=""]', attribute: 'content' };
-              else f.source = { kind: 'selector', selector: '', attribute: '' };
-            });
-          }}
-        >
-          <option value="selector">{t.sourceSelector}</option>
-          <option value="meta">{t.sourceMeta}</option>
-          <option value="constant">{t.sourceConstant}</option>
-          <option value="url">{t.sourceUrl}</option>
-        </select>
         <button type="button" class="icon" title={t.remove} onClick={() => updateSpec((s) => { s.fields.splice(props.index, 1); })}>×</button>
       </div>
-      {!props.valid && <p class="hint bad">{t.unknownFieldForType}</p>}
+      {!valid && <p class="hint bad">{t.unknownFieldForType}</p>}
+      {valid && invalid.length > 0 && <p class="hint">{t.notValidFor(invalid.map(itemTypeLabel).join(', '))}</p>}
 
-      {m.source.kind === 'selector' && ui === 'meta' && (
-        <select
-          value={m.source.selector}
-          onChange={(e) => edit((f) => { f.source = { kind: 'selector', selector: (e.target as HTMLSelectElement).value, attribute: 'content' }; })}
-        >
-          <option value="">{t.chooseMeta}</option>
-          {m.source.selector && !props.page?.meta.some((x) => x.selector === (m.source as any).selector) && (
-            <option value={m.source.selector}>{m.source.selector}</option>
-          )}
-          {props.page?.meta.map((x) => <option value={x.selector}>{x.key}: {x.value.slice(0, 50)}</option>)}
-        </select>
-      )}
+      <SourceEditor
+        source={m.source}
+        onChange={(src) => edit((f) => { f.source = src; })}
+        pickKey={m.id}
+        field={m.field}
+        page={props.page}
+        tabId={props.tabId}
+        pickApi={props.pickApi}
+        matches={result?.matches}
+        allowAll
+      />
 
-      {m.source.kind === 'selector' && ui === 'selector' && (
-        <>
-          <div class="row">
-            <SelectorInput
-              value={m.source.selector}
-              tabId={props.tabId}
-              count={result?.matches}
-              picking={pickApi.picking === m.id}
-              onInput={(v) => edit((f) => { if (f.source.kind === 'selector') f.source.selector = v; })}
-              onPick={() =>
-                pickApi.start(m.id, 'single', (p) =>
-                  edit((f) => { f.source = { kind: 'selector', selector: p.candidates[0].selector, attribute: defaultAttribute(f.field, p) }; }),
-                )
-              }
-            />
-            <select
-              class="attr"
-              title={t.attribute}
-              value={m.source.attribute}
-              onChange={(e) => {
-                let v = (e.target as HTMLSelectElement).value;
-                if (v === '*') v = prompt(t.attrOther) ?? '';
-                edit((f) => { if (f.source.kind === 'selector') f.source.attribute = v; });
-              }}
-            >
-              {attrOptions.map((a) => <option value={a}>{a || t.attrText}</option>)}
-              <option value="*">{t.attrOther}</option>
-            </select>
-          </div>
-          <Alternatives
-            candidates={picked?.candidates}
-            current={m.source.selector}
+      {m.fallbacks.map((fb, i) => (
+        <div class="fallback">
+          <span class="hint">{t.fallback}:</span>
+          <SourceEditor
+            source={fb}
+            onChange={(src) => edit((f) => { f.fallbacks[i] = src; })}
+            onRemove={() => edit((f) => { f.fallbacks.splice(i, 1); })}
+            pickKey={`${m.id}:fb${i}`}
+            field={m.field}
+            page={props.page}
             tabId={props.tabId}
-            onChoose={(sel) => edit((f) => { if (f.source.kind === 'selector') f.source.selector = sel; })}
+            pickApi={props.pickApi}
           />
-        </>
-      )}
-
-      {m.source.kind === 'constant' && (
-        <input value={m.source.value} placeholder={t.value} onInput={(e) => edit((f) => { if (f.source.kind === 'constant') f.source.value = (e.target as HTMLInputElement).value; })} />
-      )}
+        </div>
+      ))}
+      <button type="button" class="link-button" onClick={() => edit((f) => { f.fallbacks.push({ kind: 'selector', selector: '', attribute: '' }); })}>
+        {t.addFallback}
+      </button>
 
       <Transforms transforms={m.transforms} onChange={(ts) => edit((f) => { f.transforms = ts; })} />
+      <RulesChips spec={spec} value={m.rules} onChange={(r) => edit((f) => { f.rules = r; })} />
 
-      <div class={`value ${result?.value ? '' : 'empty'}`}>
-        {result?.error ? <span class="bad">{result.error}</span> : result?.value || t.empty}
-      </div>
+      {result?.inactive ? (
+        <div class="value empty">{t.inactiveHere}</div>
+      ) : (
+        <div class={`value ${result?.value ? '' : 'empty'}`}>
+          {result?.error ? <span class="bad">{result.error}</span> : result?.value || t.empty}
+        </div>
+      )}
     </div>
   );
 }
@@ -258,6 +382,10 @@ function Transforms(props: { transforms: Transform[]; onChange: (t: Transform[])
   );
 }
 
+// --- People -------------------------------------------------------------------------
+
+const CREATOR_ATTRIBUTES = ['', 'content', 'title', 'alt', 'aria-label'];
+
 export function CreatorsSection(props: {
   spec: TranslatorSpec;
   updateSpec: UpdateSpec;
@@ -277,9 +405,14 @@ export function CreatorsSection(props: {
     const id = uid();
     const creatorType = props.creatorTypes.includes('author') ? 'author' : props.creatorTypes[0];
     updateSpec((s) => {
-      s.creators.push({ id, creatorType, selector: '', split: '', nameFormat: 'firstLast' });
+      s.creators.push({ id, creatorType, selector: '', attribute: '', split: '', nameFormat: 'firstLast', rules: [] });
     });
-    pickApi.start(id, 'similar', (p) => edit(id, (c) => { c.selector = p.candidates[0].selector; }));
+    pickApi.start(id, 'similar', (p) =>
+      edit(id, (c) => {
+        c.selector = p.candidates[0].selector;
+        if (p.tag === 'meta') c.attribute = 'content';
+      }),
+    );
   };
 
   const names = props.evaluation?.item.creators ?? [];
@@ -294,14 +427,26 @@ export function CreatorsSection(props: {
             <span class="spacer" />
             <button type="button" class="icon" title={t.remove} onClick={() => updateSpec((s) => { s.creators.splice(i, 1); })}>×</button>
           </div>
-          <SelectorInput
-            value={c.selector}
-            tabId={props.tabId}
-            count={props.evaluation?.creatorMatches[c.id]}
-            picking={pickApi.picking === c.id}
-            onInput={(v) => edit(c.id, (x) => { x.selector = v; })}
-            onPick={() => pickApi.start(c.id, 'similar', (p) => edit(c.id, (x) => { x.selector = p.candidates[0].selector; }))}
-          />
+          <div class="row">
+            <SelectorInput
+              value={c.selector}
+              tabId={props.tabId}
+              count={props.evaluation?.creatorMatches[c.id]}
+              picking={pickApi.picking === c.id}
+              onInput={(v) => edit(c.id, (x) => { x.selector = v; })}
+              onPick={() =>
+                pickApi.start(c.id, 'similar', (p) =>
+                  edit(c.id, (x) => {
+                    x.selector = p.candidates[0].selector;
+                    if (p.tag === 'meta') x.attribute = 'content';
+                  }),
+                )
+              }
+            />
+            <select class="attr" title={t.readAttr} value={c.attribute} onChange={(e) => edit(c.id, (x) => { x.attribute = (e.target as HTMLSelectElement).value; })}>
+              {[...new Set([...CREATOR_ATTRIBUTES, c.attribute])].map((a) => <option value={a}>{a || t.attrText}</option>)}
+            </select>
+          </div>
           <Alternatives candidates={pickApi.lastPick[c.id]?.candidates} current={c.selector} tabId={props.tabId} onChoose={(sel) => edit(c.id, (x) => { x.selector = sel; })} />
           <div class="row">
             <Field label={t.nameFormat}>
@@ -315,6 +460,7 @@ export function CreatorsSection(props: {
               <input class="mono" placeholder=",|;|\band\b" value={c.split} onInput={(e) => edit(c.id, (x) => { x.split = (e.target as HTMLInputElement).value; })} />
             </Field>
           </div>
+          <RulesChips spec={spec} value={c.rules} onChange={(r) => edit(c.id, (x) => { x.rules = r; })} />
           <div class="value">
             {names
               .filter((n) => n.creatorType === c.creatorType)
@@ -327,4 +473,3 @@ export function CreatorsSection(props: {
     </Section>
   );
 }
-

@@ -1,0 +1,215 @@
+# Støtte og veikart
+
+Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.3.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
+
+**Tegnforklaring:** ✅ støttet · 🟡 delvis støttet · ❌ ikke støttet · 🔒 bevares uendret i «behold koden»-modus, men kan ikke redigeres i panelet.
+
+## 1. Oversikt over støtten
+
+### Translatortyper
+
+| Zotero | Utvidelsen |
+|---|---|
+| Web-translatorer | ✅ |
+| Import-, eksport- og søketranslatorer | ❌ Kan åpnes (med advarsel) og få oppdatert hode, men ikke lages eller redigeres. Utenfor målet for utvidelsen. |
+
+### Hodet
+
+| Zotero | Utvidelsen |
+|---|---|
+| `translatorID`, `label`, `creator`, `target`, `priority` | ✅ Redigeres i panelet |
+| `lastUpdated` | ✅ Settes automatisk ved hver generering |
+| `minVersion`, `maxVersion`, `inRepository`, `browserSupport`, `translatorType` | 🟡 Faste verdier i generert kode; 🔒 ved import |
+| `configOptions`, `displayOptions` | 🔒 (brukes bare av import/eksport) |
+| Lisensblokk (AGPL) | ✅ |
+
+### Gjenkjenning og listesider
+
+| Zotero | Utvidelsen |
+|---|---|
+| `target` | ✅ Med kontroll mot siden du står på |
+| `detectWeb` med URL-betingelse og/eller element som må finnes | ✅ |
+| Ulik elementtype per side | ✅ Typeregler (0.3.0): URL, element eller verdi på siden, med standardtype eller «ikke gjenkjent» |
+| `'multiple'`, `getSearchResults`, `Zotero.selectItems`, `requestDocument` | ✅ Treff-lenker med fast selektor |
+| Listesider der treffene ikke er lenker, eller der ID-er må hentes fra et API | ❌ |
+| `Zotero.monitorDOMChanges` (sider som bygges med JavaScript) | ❌ |
+| Andre gjenkjenningsbetingelser (f.eks. tekst i et element) | 🟡 Mulig via typeregel av typen «verdi passer med», ikke i den generelle gjenkjenningen |
+
+### Felt
+
+| Zotero | Utvidelsen |
+|---|---|
+| Alle elementtyper og felt i Zoteros skjema | ✅ Med norske og engelske navn |
+| Basisfelt og typespesifikke felt (`publisher` ↔ `institution`) | ✅ Oversettes automatisk per type |
+| Tekst eller attributt fra et element | ✅ `href`/`src` gjøres til fullstendige adresser |
+| Metatagger | ✅ |
+| Verdi ved etikett i faktaboks (`dt`/`dd`, `th`/`td`, «Dato: …») | ✅ (0.3.0) |
+| Alle treff slått sammen med skilletegn | ✅ (0.3.0) |
+| Fjerne underelementer før teksten leses | ✅ (0.3.0) |
+| Reservekilder («hvis tom, bruk …») | ✅ (0.3.0) |
+| Faste verdier, sidens adresse | ✅ |
+| Felt bare for bestemte dokumenttyper | ✅ (0.3.0) |
+| Oppryddinger: regex, erstatt, dato, DOI, ISBN, ISSN, Title Case, prefiks, suffiks | ✅ |
+| `text(doc, sel, index)` (n-te treff) | 🟡 Via selektor med `:nth-of-type`, ikke via indeks |
+| Sette sammen flere verdier i ett felt («Lov {dato} nr. {nr} {tittel}») | ❌ |
+| Oversettelsestabell (kode → navn, f.eks. `hr` → «Norges Høyesterett») | ❌ |
+| Datoformatering (ISO → «20. mai 2005») | ❌ |
+| Betingelser på verdier innenfor en type (sett felt bare hvis …) | ❌ |
+| JSON-LD som direkte kilde | ❌ (leses via Embedded Metadata) |
+| XPath | ❌ (frarådes også av Zotero) |
+| Verdier fra API (`requestJSON`) eller eksportformater (RIS/BibTeX) | ❌ |
+| `extra` med `Nøkkel: verdi`-linjer | 🟡 Som vanlig tekstfelt med prefiks |
+
+### Personer, emneord, notater
+
+| Zotero | Utvidelsen |
+|---|---|
+| Personer fra elementer, med rolle | ✅ |
+| Fra attributt/metatagg | ✅ (0.3.0) |
+| Deling av én tekst på skilletegn | ✅ |
+| «Fornavn Etternavn», «Etternavn, Fornavn», organisasjon (`fieldMode: 1`) | ✅ |
+| Personer bare for bestemte dokumenttyper | ✅ (0.3.0) |
+| Personer fra etikett, fra regex i en annen tekst, eller med opprydding (fjerne titler som «Tingrettsdommer») | ❌ |
+| Emneord fra elementer eller attributter, med deling | ✅ (0.3.0: attributt og deling) |
+| Opprydding av emneord | ❌ |
+| Notater (`item.notes`) | ❌ |
+| `seeAlso` | ❌ |
+
+### Vedlegg
+
+| Zotero | Utvidelsen |
+|---|---|
+| Øyeblikksbilde med `document: doc` | ✅ |
+| Flere filer, alle eller første treff, adressefilter, filtyper (PDF, Word, Excel, PowerPoint, EPUB, HTML, annen), titler fra lenketekst, fjerning av duplikater | ✅ (0.3.0) |
+| Bare lenke (`snapshot: false`) | ✅ (0.3.0) |
+| Adresse fra metatagg eller annet attributt, relativ adresse | ✅ (0.3.0) |
+| Vedlegg per dokumenttype | ✅ (0.3.0) |
+| Egen tittel på øyeblikksbildet | ❌ (konvensjonen er «Snapshot») |
+| `proxy: false`, egendefinert MIME-type | ❌ |
+
+### Andre translatorer og HTTP
+
+| Zotero | Utvidelsen |
+|---|---|
+| Embedded Metadata som grunnlag, med overstyring i `itemDone` | ✅ |
+| DOI-oppslag, RIS/BibTeX-import, andre translatorer | ❌ |
+| `request*` mot API | ❌ |
+
+### Testcaser og kvalitet
+
+| Zotero | Utvidelsen |
+|---|---|
+| Web-testcaser for enkeltsider og listesider | ✅ Laget fra forhåndsvisningen |
+| Nøyaktig forventet resultat (som Scaffold/`create-test`) | 🟡 Forhåndsvisningen er omtrentlig; testene bør oppdateres i Scaffold |
+| `defer` | ❌ |
+| Kjøre testene | ❌ Gjøres i Scaffold eller med `run-tests.mjs` |
+| Generert kode som går gjennom zotero/translators' ESLint-oppsett | ✅ Kontrollert manuelt for eksemplene og testoppsettene |
+
+### Redigering av eksisterende translatorer
+
+| Zotero | Utvidelsen |
+|---|---|
+| Åpne fra fil, fra Zotero på maskinen, fra GitHub | ✅ |
+| Nøyaktig gjenåpning av egne filer | ✅ Innbakte innstillinger, migrert fra eldre formater |
+| Gjenkjenne generert kode uten innbakte innstillinger | ✅ Inkludert typeregler og vedleggsløkker |
+| Gjenkjenne håndskrevne translatorer | 🟡 Enkle mønstre; hjelpefunksjoner gjenkjennes ikke |
+| Beholde koden og oppdatere hode og tester | ✅ |
+
+## 2. Tre eksempler: Regjeringen.no, Stortinget og Lovdata
+
+Translatorene Regjeringen.no, Stortinget og Lovdata (Sondre Bogen-Straume, 2026) er skrevet for hånd og bruker flere dokumenttyper og flere vedlegg. De var utgangspunktet for 0.3.0. Oppsett som gjenskaper dem, ligger i [`examples/`](../examples/) og kan åpnes i utvidelsen. De er testet mot testsider med samme struktur og mot de ekte nettstedene (september 2026).
+
+### Regjeringen.no
+
+| Del av translatoren | 0.3.0 |
+|---|---|
+| Elementtype fra `DC.Type` via tabell (NOU/proposisjon/melding → bok, rundskriv o.l. → statutt, veiledning o.l. → dokument, ellers nettside) | ✅ Fem typeregler med «verdi passer med» og standardtype Nettside |
+| Reserveklassifisering fra adresse og `h1` | ✅ Mulig med flere regler (URL eller verdi fra `h1`) |
+| Tittel fra `DC.Title` med « - » erstattet, reserve `og:title` | ✅ |
+| `shortTitle`, `series`, `seriesNumber` bare for bestemte typer | ✅ |
+| `code`/`type` fra `DC.Type` | ✅ |
+| `publisher` fra `DC.Creator`, men ikke verdien «regjeringen.no» | ✅ Opprydding som fjerner verdien |
+| Departementet som institusjonell forfatter for statutter | ✅ |
+| Utvalgets navn hentet med regex fra beskrivelsen som forfatter | ❌ Personer fra regex i annen tekst |
+| Emneord fra kommaseparert `DC.Subject` | ✅ |
+| Første PDF, alle vedlegg for NOU, første Word og EPUB, titler fra lenketekst | ✅ 11 filer på NOU 2026: 6, som i translatorens testcase |
+| Øyeblikksbilde med tittelen «Regjeringen.no – nettside» | 🟡 Øyeblikksbildet lagres som «Snapshot» |
+
+### Stortinget
+
+| Del av translatoren | 0.3.0 |
+|---|---|
+| Type fra adressen (innstilling/lovanmerkning → lovforslag, lovvedtak → statutt), ellers ikke gjenkjent | ✅ |
+| Referanse «Innst. 452 S (2025–2026)» fra `TITLE` med tankestrek | ✅ Erstatt-opprydding |
+| Sesjon fra `MA.Session` når `TITLE` mangler den | ❌ Sette sammen verdier |
+| `legislativeBody` avhengig av Stortinget/Odelstinget | ✅ Med egne regler |
+| `url` fra `DC.Identifier`, reserve sidens adresse | ✅ |
+| Komité som institusjonell forfatter, emneord fra gjentatte `DC.Subject` | ✅ |
+| Hoved-PDF fra `MA.Pdf-url` og øvrige PDF-er uten duplikater | ✅ (merk: `MA.Pdf-url` finnes ikke lenger på stortinget.no; PDF-en fanges av lenkeregelen) |
+| Tittel «Vedlegg (PDF)» når adressen inneholder «-vedlegg» | ✅ Egen vedleggsrad med filter |
+| Tilhørende sak fra boksen under overskriften «Tilhører sak» til `extra` | 🟡 Mulig med etikett dersom strukturen passer, ellers ❌ |
+
+### Lovdata
+
+| Del av translatoren | 0.3.0 |
+|---|---|
+| Type fra adressen (lov/forskrift → statutt, avgjørelse → sak, ellers nettside) | ✅ |
+| Verdier fra faktaboksen (`Dato`, `Korttittel`, `Departement`) | ✅ Etikettkilde (departement som forfatter: ❌) |
+| Tittel fra `og:title`, reserve `<title>` uten « - Lovdata» | ✅ (`og:title` finnes ikke lenger på lovdata.no) |
+| Full lovtittel «Lov 20. mai 2005 nr. 28 om straff (straffeloven)» | ❌ Sette sammen verdier og formatere dato |
+| Sammendrag uten «Sist endret» og «Les mer» | ✅ Ignorer elementer |
+| Historikk fra alle endringsavsnitt i `extra` | ✅ Alle treff + prefiks |
+| Domstol fra kode i adressen via tabell | ❌ Oversettelsestabell |
+| Saksnummer fra adressen | ✅ Sidens URL + regex |
+| Emneord fra tekst før første lenke, delt på punktum | ❌ |
+| Parter som institusjonell `counsel` | ✅ |
+| Dommere fra fritekst med titler | ❌ Personer med opprydding |
+| Henvisninger som notat | ❌ Notater |
+
+**Samlet:** Regjeringen.no kan i praksis gjenskapes fullt ut, Stortinget nesten fullt ut, og Lovdata for lover, men ikke fullt ut for avgjørelser. Det som gjenstår, samler seg i fire funksjoner: sette sammen verdier, oversettelsestabeller, personer med opprydding og notater.
+
+**Om de håndskrevne filene:** Alle tre åpnes i «behold koden»-modus fordi de bruker hjelpefunksjoner (`meta()`, `getMeta()`, `classifyDocument()`, `attachFiles()` …) og bestemmer elementtypen i kode. Å kjenne igjen enkle hjelpefunksjoner står i veikartet.
+
+## 3. Veikart
+
+Prioriteringen bygger på hva eksemplene over mangler, og på hva som gir mest kvalitet for translatorer som skal sendes inn til zotero/translators.
+
+### 0.4.0: Nøyaktighet og testing
+
+| Tiltak | Begrunnelse |
+|---|---|
+| Kjøre den genererte translatoren med Zoteros egen motor ([zotero/translate](https://github.com/zotero/translate) og [zotero/utilities](https://github.com/zotero/utilities)) i forhåndsvisningen | Forhåndsvisningen blir identisk med resultatet i Zotero, inkludert Embedded Metadata. Mulig etter overgangen til AGPL. |
+| Testcaser med nøyaktig resultat | Følger av punktet over; erstatter den omtrentlige fangsten. |
+| «Kjør alle tester» i panelet | Viser hvilke testsider som ikke lenger gir forventet resultat (slik som Stortinget og Lovdata nå). |
+| Robusthetssjekk: antall treff for hver selektor på alle testsidene | Avdekker selektorer som bare virker på én side. |
+| Lint i CI mot zotero/translators' ESLint-oppsett for eksemplene | Automatiserer kontrollen som i dag gjøres manuelt. |
+
+### 0.5.0: Uttrykkskraft
+
+| Tiltak | Dekker |
+|---|---|
+| Sette sammen verdier med mal, f.eks. `{Type} {Dato:dato} nr. {Nr} {Tittel}` | Lovdata-tittel, Stortinget-sesjon |
+| Oversettelsestabell som opprydding | Lovdata-domstoler, typenavn |
+| Datoformatering (norsk/engelsk) | Lovdata-tittel |
+| Oppryddinger og regex-kilder for personer og emneord | Utvalg fra beskrivelse, dommere, emneord fra tekst |
+| Personer fra etikett | Lovdata-departement |
+| Notater fra element eller etikett | Lovdata-henvisninger |
+| Betingede felt (bare hvis verdi passer med) | `shortTitle` på Regjeringen.no |
+| JSON-LD (schema.org) som kilde | Nettsteder uten Highwire/Dublin Core |
+
+### 0.6.0: Redigering av håndskrevne translatorer
+
+| Tiltak | Begrunnelse |
+|---|---|
+| Gjenkjenne enkle hjelpefunksjoner (`meta(doc, navn)`, `getMeta`, `getAllMeta`) ved å følge funksjonskallet | De tre eksemplene bruker slike |
+| Delvis generering: beholde ukjente hjelpefunksjoner og generere resten | Slipper valget mellom alt og ingenting |
+| «Egendefinert kode»-blokk i `itemDone`/`scrape` | Rom for det utvidelsen ikke kan uttrykke, uten å miste gjenåpning |
+
+### Senere
+
+- Kilder fra API (`requestJSON`) med hjelp fra nettverksfangst, i tråd med skillen `capture-api`.
+- Import fra eksportformater på siden (RIS/BibTeX-lenke) og DOI-oppslag.
+- `Zotero.monitorDOMChanges` for sider som bygges med JavaScript, og `defer` i testcaser.
+- Eksport klar for pull request til zotero/translators (uten innstillingsblokk, med sjekkliste etter `verify-translator`).
+- Publisering i Chrome Web Store, Microsoft Edge Add-ons og addons.mozilla.org (krever offentlig kildekode etter AGPL).
+- Synkronisering av prosjekter mellom maskiner.

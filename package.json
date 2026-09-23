@@ -1,7 +1,7 @@
 {
   "name": "zotero-translator-generator",
   "description": "Build Zotero web translators visually by picking metadata on the page",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "author": "Sondre Bogen-Straume",

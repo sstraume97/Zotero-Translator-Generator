@@ -15,7 +15,7 @@ export type PanelToContent =
   | { type: 'pick'; requestId: string; mode: PickMode }
   | { type: 'cancelPick' }
   | { type: 'highlight'; selector: string }
-  | { type: 'evaluate'; spec: TranslatorSpec; itemFields: string[] }
+  | { type: 'evaluate'; spec: TranslatorSpec }
   | { type: 'pageInfo' };
 
 export interface PickedElement {

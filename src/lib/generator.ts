@@ -6,13 +6,19 @@
 // and the header/license conventions of .bin/init-translator.mjs.
 
 import {
+  DEFAULT_VARIANT,
   EM_TRANSLATOR_ID,
+  FILE_KINDS,
+  variantKeys,
   type CreatorMapping,
   type FieldMapping,
+  type FileAttachment,
+  type RuleCondition,
   type Transform,
   type TranslatorSpec,
   type ValueSource,
 } from './model';
+import { resolveField } from './schema';
 import type { PreviewItem } from './evaluate';
 
 const T = '\t';
@@ -46,8 +52,11 @@ export function invalidPatterns(spec: TranslatorSpec): string[] {
   const patterns = [
     spec.meta.target,
     spec.detection.urlPattern,
+    spec.tags.split,
+    ...spec.typeRules.map((r) => ('pattern' in r.condition ? r.condition.pattern : '')),
     ...spec.creators.map((c) => c.split),
     ...spec.fields.flatMap((f) => f.transforms.map((t) => ('pattern' in t ? t.pattern : ''))),
+    ...spec.attachments.files.map((f) => f.urlFilter),
   ];
   return [...new Set(patterns.filter((p) => p && !isValidRegex(p)))];
 }
@@ -67,19 +76,38 @@ function captureGroupCount(pattern: string): number {
 /** Attributes that should be resolved to absolute URLs via the DOM property. */
 const URL_ATTRIBUTES = new Set(['href', 'src']);
 
+/** Expression reading an attribute (or the text) of element variable `el`. */
+function elementValueExpr(el: string, attribute: string): string {
+  if (!attribute) return `ZU.trimInternal(${el}.textContent)`;
+  if (URL_ATTRIBUTES.has(attribute)) return `${el}.${attribute}`;
+  return `ZU.trimInternal(${el}.getAttribute(${q(attribute)}) || '')`;
+}
+
 export function sourceExpr(source: ValueSource): string {
   switch (source.kind) {
     case 'constant':
       return q(source.value);
     case 'url':
       return 'url';
+    case 'label':
+      return `getValueByLabel(doc, ${q(source.label)})`;
     case 'selector':
+      if (source.all) {
+        return `Array.from(doc.querySelectorAll(${q(source.selector)}), el => ${elementValueExpr('el', source.attribute)}).filter(Boolean).join(${q(source.join ?? ', ')})`;
+      }
+      if (!source.attribute && source.exclude) return `getTextWithout(doc, ${q(source.selector)}, ${q(source.exclude)})`;
       if (!source.attribute) return `ZU.trimInternal(text(doc, ${q(source.selector)}))`;
       if (URL_ATTRIBUTES.has(source.attribute)) {
         return `(doc.querySelector(${q(source.selector)})?.${source.attribute} || '')`;
       }
       return `attr(doc, ${q(source.selector)}, ${q(source.attribute)})`;
   }
+}
+
+/** The source followed by its fallbacks: `a || b || c`. */
+function sourceChainExpr(m: Pick<FieldMapping, 'source' | 'fallbacks'>): string {
+  const exprs = [m.source, ...(m.fallbacks ?? [])].map(sourceExpr);
+  return exprs.length === 1 ? exprs[0] : exprs.map(paren).join(' || ');
 }
 
 /**
@@ -141,10 +169,10 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
  * Code lines that assign a mapped field. Uses a local variable when the value
  * needs a guard (EM mode) or a transform that references its input twice.
  */
-export function fieldLines(m: FieldMapping, guard: boolean): string[] {
-  let expr = sourceExpr(m.source);
+export function fieldLines(m: Pick<FieldMapping, 'field' | 'source' | 'fallbacks' | 'transforms'>, guard: boolean): string[] {
+  let expr = sourceChainExpr(m);
   const lines: string[] = [];
-  const varName = /^\w+$/.test(m.field) && !['url', 'doc', 'item'].includes(m.field) ? m.field : 'value';
+  const varName = /^\w+$/.test(m.field) && !['url', 'doc', 'item', 'variant'].includes(m.field) ? m.field : 'value';
   let declared = false;
 
   for (const t of m.transforms) {
@@ -165,7 +193,7 @@ export function fieldLines(m: FieldMapping, guard: boolean): string[] {
   return lines;
 }
 
-export function creatorLines(c: CreatorMapping): string[] {
+export function creatorLines(c: Pick<CreatorMapping, 'creatorType' | 'selector' | 'attribute' | 'split' | 'nameFormat'>): string[] {
   const push = (name: string) => {
     switch (c.nameFormat) {
       case 'single':
@@ -176,13 +204,24 @@ export function creatorLines(c: CreatorMapping): string[] {
         return `item.creators.push(ZU.cleanAuthor(${name}, ${q(c.creatorType)}));`;
     }
   };
+  const attribute = c.attribute ?? '';
+  const read = `creator.getAttribute(${q(attribute)}) || ''`;
+  const raw = attribute ? `(${read})` : 'creator.textContent';
   if (c.split) {
     return [
       `for (let creator of doc.querySelectorAll(${q(c.selector)})) {`,
-      `${T}for (let name of creator.textContent.split(${re(c.split, 'i')})) {`,
+      `${T}for (let name of ${raw}.split(${re(c.split, 'i')})) {`,
       `${T}${T}name = ZU.trimInternal(name);`,
       `${T}${T}if (name) ${push('name')}`,
       `${T}}`,
+      `}`,
+    ];
+  }
+  if (attribute) {
+    return [
+      `for (let creator of doc.querySelectorAll(${q(c.selector)})) {`,
+      `${T}let name = ZU.trimInternal(${read});`,
+      `${T}if (name) ${push('name')}`,
       `}`,
     ];
   }
@@ -193,81 +232,223 @@ export function creatorLines(c: CreatorMapping): string[] {
   ];
 }
 
+export function tagLines(tags: TranslatorSpec['tags']): string[] {
+  const read = `tag.getAttribute(${q(tags.attribute)}) || ''`;
+  const raw = tags.attribute ? `(${read})` : 'tag.textContent';
+  if (tags.split) {
+    return [
+      `for (let tag of doc.querySelectorAll(${q(tags.selector)})) {`,
+      `${T}for (let name of ${raw}.split(${re(tags.split)})) {`,
+      `${T}${T}name = ZU.trimInternal(name);`,
+      `${T}${T}if (name) item.tags.push(name);`,
+      `${T}}`,
+      `}`,
+    ];
+  }
+  if (tags.attribute) {
+    return [
+      `for (let tag of doc.querySelectorAll(${q(tags.selector)})) {`,
+      `${T}let name = ZU.trimInternal(${read});`,
+      `${T}if (name) item.tags.push(name);`,
+      `}`,
+    ];
+  }
+  return [
+    `for (let tag of doc.querySelectorAll(${q(tags.selector)})) {`,
+    `${T}item.tags.push(ZU.trimInternal(tag.textContent));`,
+    `}`,
+  ];
+}
+
+export function fileLines(f: FileAttachment): string[] {
+  const kind = FILE_KINDS[f.kind];
+  const fallbackTitle = q(f.title || kind.title);
+  const title = f.titleFrom === 'text' ? `ZU.trimInternal(link.textContent) || ${fallbackTitle}` : fallbackTitle;
+  const props = [`url: fileURL`, `title: ${title}`];
+  if (kind.mimeType) props.push(`mimeType: ${q(kind.mimeType)}`);
+  if (f.kind === 'link') props.push('snapshot: false');
+
+  const lines = [`for (let link of doc.querySelectorAll(${q(f.selector)})) {`];
+  if (!f.attribute || URL_ATTRIBUTES.has(f.attribute)) {
+    lines.push(`${T}let fileURL = link.${f.attribute || 'href'};`);
+  } else {
+    lines.push(
+      `${T}let fileURL = link.getAttribute(${q(f.attribute)});`,
+      `${T}if (fileURL) fileURL = new URL(fileURL, url).href;`,
+    );
+  }
+  const skip = ['!fileURL', 'seen.has(fileURL)'];
+  if (f.urlFilter) skip.push(`!${re(f.urlFilter, 'i')}.test(fileURL)`);
+  lines.push(
+    `${T}if (${skip.join(' || ')}) continue;`,
+    `${T}seen.add(fileURL);`,
+    `${T}item.attachments.push({ ${props.join(', ')} });`,
+  );
+  if (!f.all) lines.push(`${T}break;`);
+  lines.push('}');
+  return lines;
+}
+
 function indent(lines: string[], depth: number): string[] {
   const pad = T.repeat(depth);
   return lines.map((l) => (l ? pad + l : l));
 }
 
-/** The body lines shared by the EM handler and the plain scrape function. */
-function itemLines(spec: TranslatorSpec, em: boolean, itemFields: Set<string>): string[] {
-  const lines: string[] = [];
-  // Like the preview, the first mapping of a field wins; a second one would also redeclare its variable
-  const fields = spec.fields.filter(
-    (f, i, all) => (itemFields.has(f.field) || f.field === 'url') && all.findIndex((o) => o.field === f.field) === i,
-  );
+// --- Variants (type rules) ----------------------------------------------------
 
-  for (const f of fields) lines.push(...fieldLines(f, em));
-  if (!em && !fields.some((f) => f.field === 'url') && itemFields.has('url')) {
-    lines.push('item.url = url;');
+export interface Variant {
+  key: string;
+  itemType: string;
+  /** The rule id, or DEFAULT_VARIANT for the fallback. */
+  ruleId: string;
+}
+
+/** The variants a spec produces: one per type rule, plus the default. */
+export function variantsOf(spec: TranslatorSpec): Variant[] {
+  if (!spec.typeRules.length) return [{ key: DEFAULT_VARIANT, itemType: spec.itemType, ruleId: DEFAULT_VARIANT }];
+  const keys = variantKeys(spec.typeRules);
+  const out: Variant[] = spec.typeRules.map((r) => ({ key: keys.get(r.id)!, itemType: r.itemType, ruleId: r.id }));
+  if (spec.ruleFallback === 'default') out.push({ key: DEFAULT_VARIANT, itemType: spec.itemType, ruleId: DEFAULT_VARIANT });
+  return out;
+}
+
+export function appliesTo(rules: string[] | undefined, v: Variant): boolean {
+  return !rules?.length || rules.includes(v.ruleId);
+}
+
+/**
+ * Collects body lines, wrapping them in variant checks (`if (variant == 'nou') {…}`).
+ * Consecutive lines with the same check share one block.
+ */
+class Body {
+  private segments: { cond: string | null; lines: string[] }[] = [];
+
+  constructor(private all: Variant[]) {}
+
+  add(keys: string[] | null, lines: string[]) {
+    if (keys && !keys.length) return;
+    const cond =
+      !keys || keys.length === this.all.length
+        ? null
+        : keys.length === 1
+          ? `variant == ${q(keys[0])}`
+          : `[${keys.map(q).join(', ')}].includes(variant)`;
+    const last = this.segments[this.segments.length - 1];
+    if (last && last.cond === cond) last.lines.push(...lines);
+    else this.segments.push({ cond, lines: [...lines] });
   }
 
-  const creators = spec.creators.filter((c) => c.selector);
-  if (creators.length) {
-    if (em) lines.push('item.creators = [];');
-    for (const c of creators) lines.push(...creatorLines(c));
+  render(): string[] {
+    return this.segments.flatMap((s) => (s.cond ? [`if (${s.cond}) {`, ...indent(s.lines, 1), '}'] : s.lines));
   }
+}
 
-  if (spec.tagSelector) {
-    if (em) lines.push('item.tags = [];');
-    lines.push(
-      `for (let tag of doc.querySelectorAll(${q(spec.tagSelector)})) {`,
-      `${T}item.tags.push(ZU.trimInternal(tag.textContent));`,
-      `}`,
-    );
+function conditionExpr(c: RuleCondition): string {
+  switch (c.kind) {
+    case 'url':
+      return `${re(c.pattern)}.test(url)`;
+    case 'exists':
+      return `doc.querySelector(${q(c.selector)})`;
+    case 'value':
+      return `${re(c.pattern, 'i')}.test(${sourceExpr(c.source)})`;
   }
+}
 
-  const { snapshot, pdfSelector } = spec.attachments;
-  if (em) {
-    if (!snapshot) lines.push(`item.attachments = item.attachments.filter(a => a.title != 'Snapshot');`);
-    if (pdfSelector) lines.push(`item.attachments = item.attachments.filter(a => a.mimeType != 'application/pdf');`);
-  } else if (snapshot) {
-    lines.push(`item.attachments.push({ title: 'Snapshot', document: doc });`);
+function variantFunctions(spec: TranslatorSpec): string[] {
+  const keys = variantKeys(spec.typeRules);
+  const types = variantsOf(spec).map((v) => `${T}${v.key}: ${q(v.itemType)}`);
+  // Only declare `url` when a rule reads it (zotero/translators' lint rejects unused trailing parameters)
+  const usesUrl = spec.typeRules.some((r) => r.condition.kind === 'url' || (r.condition.kind === 'value' && r.condition.source.kind === 'url'));
+  const lines = ['var ITEM_TYPES = {', types.join(',\n'), '};', '', `function getVariant(${usesUrl ? 'doc, url' : 'doc'}) {`];
+  for (const r of spec.typeRules) {
+    lines.push(`${T}if (${conditionExpr(r.condition)}) return ${q(keys.get(r.id)!)};`);
   }
-  if (pdfSelector) {
-    lines.push(
-      `let pdfURL = doc.querySelector(${q(pdfSelector)})?.href;`,
-      `if (pdfURL) {`,
-      `${T}item.attachments.push({ url: pdfURL, title: 'Full Text PDF', mimeType: 'application/pdf' });`,
-      `}`,
-    );
-  }
-
-  lines.push('item.complete();');
+  lines.push(`${T}return ${spec.ruleFallback === 'default' ? q(DEFAULT_VARIANT) : "''"};`, '}');
   return lines;
 }
 
-function scrapeFunction(spec: TranslatorSpec, itemFields: Set<string>): string[] {
+// --- Item body ------------------------------------------------------------------
+
+const URL_MAPPING: FieldMapping = { id: '__url', field: 'url', source: { kind: 'url' }, fallbacks: [], transforms: [], rules: [] };
+
+/** The body lines shared by the EM handler and the plain scrape function. */
+function itemLines(spec: TranslatorSpec, em: boolean): string[] {
+  const all = variantsOf(spec);
+  const body = new Body(all);
+  const keysFor = (rules: string[] | undefined) => all.filter((v) => appliesTo(rules, v)).map((v) => v.key);
+
+  // Fields. Per variant, the first mapping of a (resolved) field wins, like in the preview.
+  // Without EM, `item.url = url` is added wherever url isn't mapped.
+  const claimed = new Map(all.map((v) => [v.key, new Set<string>()]));
+  for (const m of em ? spec.fields : [...spec.fields, URL_MAPPING]) {
+    const groups = new Map<string, string[]>();
+    for (const v of all) {
+      if (!appliesTo(m.rules, v)) continue;
+      const name = resolveField(v.itemType, m.field);
+      if (!name || claimed.get(v.key)!.has(name)) continue;
+      claimed.get(v.key)!.add(name);
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name)!.push(v.key);
+    }
+    for (const [name, keys] of groups) body.add(keys, fieldLines({ ...m, field: name }, em));
+  }
+
+  const creators = spec.creators.filter((c) => c.selector);
+  if (creators.length && em) body.add([...new Set(creators.flatMap((c) => keysFor(c.rules)))], ['item.creators = [];']);
+  for (const c of creators) body.add(keysFor(c.rules), creatorLines(c));
+
+  if (spec.tags.selector) {
+    if (em) body.add(null, ['item.tags = [];']);
+    body.add(null, tagLines(spec.tags));
+  }
+
+  const { snapshot } = spec.attachments;
+  const files = spec.attachments.files.filter((f) => f.selector);
+  if (em) {
+    if (!snapshot) body.add(null, [`item.attachments = item.attachments.filter(a => a.title != 'Snapshot');`]);
+    const pdfRows = files.filter((f) => f.kind === 'pdf');
+    if (pdfRows.length) {
+      body.add([...new Set(pdfRows.flatMap((f) => keysFor(f.rules)))], [`item.attachments = item.attachments.filter(a => a.mimeType != 'application/pdf');`]);
+    }
+  } else if (snapshot) {
+    body.add(null, [`item.attachments.push({ title: 'Snapshot', document: doc });`]);
+  }
+  if (files.length) {
+    body.add(null, ['let seen = new Set();']);
+    for (const f of files) body.add(keysFor(f.rules), fileLines(f));
+  }
+
+  body.add(null, ['item.complete();']);
+  return body.render();
+}
+
+function scrapeFunction(spec: TranslatorSpec): string[] {
+  const multi = spec.typeRules.length > 0;
+  const typeExpr = multi ? `ITEM_TYPES[variant] || ${q(spec.itemType)}` : q(spec.itemType);
+  const variantLine = multi ? [`${T}let variant = getVariant(doc, url);`] : [];
   if (spec.useEM) {
     return [
       'async function scrape(doc, url = doc.location.href) {',
+      ...variantLine,
       `${T}let translator = Zotero.loadTranslator('web');`,
       `${T}// Embedded Metadata`,
       `${T}translator.setTranslator(${q(EM_TRANSLATOR_ID)});`,
       `${T}translator.setDocument(doc);`,
       `${T}translator.setHandler('itemDone', (_obj, item) => {`,
-      ...indent(itemLines(spec, true, itemFields), 2),
+      ...indent(itemLines(spec, true), 2),
       `${T}});`,
       '',
       `${T}let em = await translator.getTranslatorObject();`,
-      `${T}em.itemType = ${q(spec.itemType)};`,
+      `${T}em.itemType = ${typeExpr};`,
       `${T}await em.doWeb(doc, url);`,
       '}',
     ];
   }
   return [
     'async function scrape(doc, url = doc.location.href) {',
-    `${T}let item = new Zotero.Item(${q(spec.itemType)});`,
-    ...indent(itemLines(spec, false, itemFields), 1),
+    ...variantLine,
+    `${T}let item = new Zotero.Item(${typeExpr});`,
+    ...indent(itemLines(spec, false), 1),
     '}',
   ];
 }
@@ -277,24 +458,27 @@ function detectFunction(spec: TranslatorSpec): string[] {
   if (spec.detection.urlPattern) conds.push(`${re(spec.detection.urlPattern)}.test(url)`);
   if (spec.detection.selector) conds.push(`doc.querySelector(${q(spec.detection.selector)})`);
   const multiple = spec.multiple.enabled && spec.multiple.rowSelector;
+  const rules = spec.typeRules.length > 0;
+  // With a fallback type every page gets a type; with 'none' pages matching no rule aren't detected
+  const mayFail = rules && spec.ruleFallback === 'none';
+  const typeReturn = !rules
+    ? [`return ${q(spec.itemType)};`]
+    : mayFail
+      ? ['let variant = getVariant(doc, url);', 'if (variant) {', `${T}return ITEM_TYPES[variant];`, '}']
+      : ['return ITEM_TYPES[getVariant(doc, url)];'];
   const lines = ['function detectWeb(doc, url) {'];
 
   if (conds.length) {
-    lines.push(`${T}if (${conds.join(' && ')}) {`, `${T}${T}return ${q(spec.itemType)};`, `${T}}`);
+    lines.push(`${T}if (${conds.join(' && ')}) {`, ...indent(typeReturn, 2), `${T}}`);
     if (multiple) {
       lines.push(`${T}else if (getSearchResults(doc, true)) {`, `${T}${T}return 'multiple';`, `${T}}`);
     }
     lines.push(`${T}return false;`);
-  } else if (multiple) {
-    // Without a single-item condition, list pages have to be recognised first
-    lines.push(
-      `${T}if (getSearchResults(doc, true)) {`,
-      `${T}${T}return 'multiple';`,
-      `${T}}`,
-      `${T}return ${q(spec.itemType)};`,
-    );
   } else {
-    lines.push(`${T}return ${q(spec.itemType)};`);
+    // Without a single-item condition, list pages have to be recognised first
+    if (multiple) lines.push(`${T}if (getSearchResults(doc, true)) {`, `${T}${T}return 'multiple';`, `${T}}`);
+    lines.push(...indent(typeReturn, 1));
+    if (mayFail) lines.push(`${T}return false;`);
   }
   lines.push('}');
   return lines;
@@ -337,6 +521,46 @@ function doWebFunction(multiple: boolean): string[] {
     `${T}}`,
     '}',
   ];
+}
+
+/** Helper emitted when a label source is used; mirrored by `valueByLabel` in evaluate.ts. */
+export const LABEL_HELPER = [
+  'function getValueByLabel(doc, label) {',
+  `${T}label = label.toLowerCase();`,
+  `${T}for (let el of doc.querySelectorAll('dt, th, td, strong, b, label, span, div')) {`,
+  `${T}${T}if (ZU.trimInternal(el.textContent).replace(/:$/, '').toLowerCase() != label) continue;`,
+  `${T}${T}if (el.nextElementSibling) return ZU.trimInternal(el.nextElementSibling.textContent);`,
+  `${T}${T}let rest = ZU.trimInternal(el.parentNode.textContent.replace(el.textContent, ''));`,
+  `${T}${T}if (rest) return rest.replace(/^:\\s*/, '');`,
+  `${T}}`,
+  `${T}return '';`,
+  '}',
+];
+
+/** Helper emitted when a text source ignores some elements; mirrored in evaluate.ts. */
+export const TEXT_WITHOUT_HELPER = [
+  'function getTextWithout(doc, selector, exclude) {',
+  `${T}let el = doc.querySelector(selector);`,
+  `${T}if (!el) return '';`,
+  `${T}el = el.cloneNode(true);`,
+  `${T}for (let child of el.querySelectorAll(exclude)) child.remove();`,
+  `${T}return ZU.trimInternal(el.textContent);`,
+  '}',
+];
+
+function allSources(spec: TranslatorSpec): ValueSource[] {
+  return [
+    ...spec.fields.flatMap((f) => [f.source, ...(f.fallbacks ?? [])]),
+    ...spec.typeRules.flatMap((r) => (r.condition.kind === 'value' ? [r.condition.source] : [])),
+  ];
+}
+
+export function usesLabelSource(spec: TranslatorSpec): boolean {
+  return allSources(spec).some((s) => s.kind === 'label');
+}
+
+export function usesTextWithout(spec: TranslatorSpec): boolean {
+  return allSources(spec).some((s) => s.kind === 'selector' && !s.attribute && !s.all && !!s.exclude);
 }
 
 export function header(spec: TranslatorSpec, lastUpdated: string) {
@@ -405,21 +629,22 @@ export function testCasesBlock(tests: TestCase[]): string {
 }
 
 export interface GenerateOptions {
-  itemFields: Iterable<string>;
   tests?: TestCase[];
   now?: Date;
 }
 
-export function generateTranslator(spec: TranslatorSpec, opts: GenerateOptions): string {
+export function generateTranslator(spec: TranslatorSpec, opts: GenerateOptions = {}): string {
   const now = opts.now ?? new Date();
-  const itemFields = new Set(opts.itemFields);
   const multiple = spec.multiple.enabled && !!spec.multiple.rowSelector;
 
-  const functions = [
+  const blocks = [
+    ...(spec.typeRules.length ? [variantFunctions(spec)] : []),
     detectFunction(spec),
     ...(multiple ? [searchResultsFunction(spec.multiple.rowSelector)] : []),
     doWebFunction(multiple),
-    scrapeFunction(spec, itemFields),
+    scrapeFunction(spec),
+    ...(usesLabelSource(spec) ? [LABEL_HELPER] : []),
+    ...(usesTextWithout(spec) ? [TEXT_WITHOUT_HELPER] : []),
   ];
 
   return [
@@ -427,7 +652,7 @@ export function generateTranslator(spec: TranslatorSpec, opts: GenerateOptions):
     '',
     licenseBlock(spec.meta.creator, now.getUTCFullYear()),
     '',
-    functions.map((f) => f.join('\n')).join('\n\n'),
+    blocks.map((f) => f.join('\n')).join('\n\n'),
     '',
     testCasesBlock(opts.tests ?? []),
     '',

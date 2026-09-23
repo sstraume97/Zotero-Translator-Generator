@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Sondre Bogen-Straume
 
-import { newSpec, uid, type TranslatorSpec } from '../src/lib/model';
+import { newFileAttachment, newSpec, uid, type FieldMapping, type Transform, type TranslatorSpec, type ValueSource } from '../src/lib/model';
 
 export const PAGE = 'https://www.example.no/rapporter/veileder-om-autisme';
 export const LIST = 'https://www.example.no/rapporter';
 export const NOW = new Date(Date.UTC(2026, 8, 23, 10, 0, 0));
+
+export const sel = (selector: string, attribute = ''): ValueSource => ({ kind: 'selector', selector, attribute });
+
+export function field(name: string, source: ValueSource, transforms: Transform[] = [], extra: Partial<FieldMapping> = {}): FieldMapping {
+  return { id: uid(), field: name, source, fallbacks: [], transforms, rules: [], ...extra };
+}
 
 export function reportSpec(): TranslatorSpec {
   const spec = newSpec(PAGE, 'Test Person');
@@ -14,20 +20,20 @@ export function reportSpec(): TranslatorSpec {
   spec.itemType = 'report';
   spec.detection = { urlPattern: '/rapporter/[^/]+', selector: 'article.publication' };
   spec.fields = [
-    { id: uid(), field: 'title', source: { kind: 'selector', selector: 'article h1.publication-title', attribute: '' }, transforms: [] },
-    { id: uid(), field: 'abstractNote', source: { kind: 'selector', selector: 'meta[name="description"]', attribute: 'content' }, transforms: [] },
-    { id: uid(), field: 'date', source: { kind: 'selector', selector: 'dd.published', attribute: '' }, transforms: [{ kind: 'date' }] },
-    { id: uid(), field: 'reportNumber', source: { kind: 'selector', selector: 'dd.report-number', attribute: '' }, transforms: [{ kind: 'regex', pattern: 'IS-\\d+' }] },
-    { id: uid(), field: 'ISBN', source: { kind: 'selector', selector: 'dd.isbn', attribute: '' }, transforms: [{ kind: 'isbn' }] },
-    { id: uid(), field: 'institution', source: { kind: 'constant', value: "Eksempel's direktorat" }, transforms: [] },
-    { id: uid(), field: 'place', source: { kind: 'constant', value: 'Oslo' }, transforms: [] },
+    field('title', sel('article h1.publication-title')),
+    field('abstractNote', sel('meta[name="description"]', 'content')),
+    field('date', sel('dd.published'), [{ kind: 'date' }]),
+    field('reportNumber', sel('dd.report-number'), [{ kind: 'regex', pattern: 'IS-\\d+' }]),
+    field('ISBN', sel('dd.isbn'), [{ kind: 'isbn' }]),
+    field('institution', { kind: 'constant', value: "Eksempel's direktorat" }),
+    field('place', { kind: 'constant', value: 'Oslo' }),
   ];
   spec.creators = [
-    { id: uid(), creatorType: 'author', selector: 'ul.authors li.author', split: '', nameFormat: 'firstLast' },
-    { id: uid(), creatorType: 'editor', selector: 'p.editors span.names', split: ';', nameFormat: 'lastFirst' },
+    { id: uid(), creatorType: 'author', selector: 'ul.authors li.author', attribute: '', split: '', nameFormat: 'firstLast', rules: [] },
+    { id: uid(), creatorType: 'editor', selector: 'p.editors span.names', attribute: '', split: ';', nameFormat: 'lastFirst', rules: [] },
   ];
-  spec.tagSelector = 'ul.tags a';
-  spec.attachments = { snapshot: true, pdfSelector: 'a.download' };
+  spec.tags = { selector: 'ul.tags a', attribute: '', split: '' };
+  spec.attachments = { snapshot: true, files: [newFileAttachment({ selector: 'a.download' })] };
   spec.multiple = { enabled: true, rowSelector: 'ul.results h3 > a' };
   return spec;
 }

@@ -103,10 +103,10 @@ export function toPlain(item: any) {
     if (typeof v === 'function' || v === '' || v === undefined) continue;
     out[k] = v;
   }
-  out.attachments = item.attachments.map((a: any) => ({
-    title: a.title,
-    mimeType: a.mimeType ?? (a.document ? 'text/html' : undefined),
-  }));
+  out.attachments = item.attachments.map((a: any) => {
+    const mimeType = a.mimeType ?? (a.document ? 'text/html' : undefined);
+    return { title: a.title, ...(mimeType ? { mimeType } : {}), ...(a.snapshot === false ? { snapshot: false } : {}) };
+  });
   out.tags = item.tags.map((t: any) => (typeof t === 'string' ? { tag: t } : t));
   return out;
 }

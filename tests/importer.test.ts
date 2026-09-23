@@ -5,12 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { importTranslator } from '../src/lib/importer';
 import { generateTranslator } from '../src/lib/generator';
 import { buildGeneratedFile, buildPreservedFile, parseTranslatorFile } from '../src/lib/translatorFile';
-import { fieldsFor } from '../src/lib/schema';
 import type { TranslatorSpec } from '../src/lib/model';
 import { reportSpec } from './specs';
 
 const NOW = new Date(Date.UTC(2026, 8, 23, 10, 0, 0));
-const opts = { itemFields: fieldsFor('report'), now: NOW };
+const opts = { now: NOW };
 
 /** Spec without the random ids, for comparisons. */
 function strip(spec: TranslatorSpec) {
@@ -18,6 +17,7 @@ function strip(spec: TranslatorSpec) {
     ...spec,
     fields: spec.fields.map(({ id, ...f }) => f),
     creators: spec.creators.map(({ id, ...c }) => c),
+    attachments: { ...spec.attachments, files: spec.attachments.files.map(({ id, ...f }) => f) },
   };
 }
 

@@ -4,7 +4,7 @@
 // Projects are kept in extension storage so work can be resumed later.
 
 import type { TestCase } from '@/lib/generator';
-import type { TranslatorSpec } from '@/lib/model';
+import { migrateSpec, type TranslatorSpec } from '@/lib/model';
 
 export interface Project {
   spec: TranslatorSpec;
@@ -20,7 +20,10 @@ type ProjectMap = Record<string, Project>;
 
 export async function loadProjects(): Promise<ProjectMap> {
   const { projects } = await browser.storage.local.get('projects');
-  return (projects as ProjectMap) ?? {};
+  // Projects saved by earlier versions are brought up to the current spec format
+  const map = (projects as ProjectMap) ?? {};
+  for (const p of Object.values(map)) p.spec = migrateSpec(p.spec);
+  return map;
 }
 
 export async function saveProject(p: Project): Promise<void> {
