@@ -1,0 +1,38 @@
+// Messages between the side panel and the content script.
+
+import type { Evaluation } from './evaluate';
+import type { TranslatorSpec } from './model';
+import type { MetaTag, SelectorCandidate } from './selector';
+
+/** `single` = one element (fields), `similar` = a set of elements (authors, tags, result links). */
+export type PickMode = 'single' | 'similar';
+
+export type PanelToContent =
+  | { type: 'ping' }
+  | { type: 'pick'; requestId: string; mode: PickMode }
+  | { type: 'cancelPick' }
+  | { type: 'highlight'; selector: string }
+  | { type: 'evaluate'; spec: TranslatorSpec; itemFields: string[] }
+  | { type: 'pageInfo' };
+
+export interface PickedElement {
+  type: 'picked';
+  requestId: string;
+  candidates: SelectorCandidate[];
+  /** Attributes of the element that may hold a value (href, content, datetime ...). */
+  attributes: { name: string; value: string }[];
+  text: string;
+  tag: string;
+}
+
+export type ContentToPanel = PickedElement | { type: 'pickCancelled'; requestId: string };
+
+export interface PageInfo {
+  url: string;
+  title: string;
+  meta: MetaTag[];
+  emFriendly: boolean;
+  jsonLd: boolean;
+}
+
+export type EvaluateResponse = Evaluation | { error: string };

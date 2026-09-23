@@ -1,0 +1,31 @@
+{
+  "name": "zotero-translator-generator",
+  "description": "Build Zotero web translators visually by picking metadata on the page",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:edge": "wxt build -b edge",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
+    "compile": "tsc --noEmit",
+    "test": "vitest run",
+    "update-schema": "node scripts/update-schema.mjs",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "happy-dom": "^20.14.5",
+    "typescript": "~5.9.3",
+    "vitest": "^5.0.1",
+    "wxt": "^0.21.4"
+  },
+  "dependencies": {
+    "acorn": "^8.18.0",
+    "acorn-walk": "^8.3.5",
+    "preact": "^10.29.8"
+  }
+}

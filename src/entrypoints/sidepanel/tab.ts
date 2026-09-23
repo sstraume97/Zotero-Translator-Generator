@@ -1,0 +1,87 @@
+// Talking to the content script in the active tab.
+
+import type { ContentToPanel, EvaluateResponse, PageInfo, PanelToContent, PickMode, PickedElement } from '@/lib/messages';
+import type { TranslatorSpec } from '@/lib/model';
+
+const isOwnPage = (url?: string) => !!url?.startsWith(browser.runtime.getURL('/'));
+
+/**
+ * The web page the panel works on: the active tab of the panel's window, or, when
+ * the panel is opened as a normal page, the most recently used active web tab.
+ */
+export async function activeTab() {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  if (tab && !isOwnPage(tab.url)) return tab;
+  const tabs = await browser.tabs.query({ active: true, windowType: 'normal' });
+  return tabs.filter((t) => !isOwnPage(t.url)).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
+}
+
+async function sendTo<T>(tabId: number, msg: PanelToContent): Promise<T> {
+  return (await browser.tabs.sendMessage(tabId, msg)) as T;
+}
+
+/** Makes sure the content script runs in the tab; injects it if needed. */
+export async function ensureContent(tabId: number): Promise<boolean> {
+  try {
+    if ((await sendTo(tabId, { type: 'ping' })) === 'pong') return true;
+  } catch {
+    /* not injected yet */
+  }
+  try {
+    await browser.scripting.executeScript({ target: { tabId }, files: ['/content-scripts/content.js'] });
+    return (await sendTo(tabId, { type: 'ping' })) === 'pong';
+  } catch {
+    return false;
+  }
+}
+
+export async function pageInfo(tabId: number): Promise<PageInfo | null> {
+  try {
+    return await sendTo<PageInfo>(tabId, { type: 'pageInfo' });
+  } catch {
+    return null;
+  }
+}
+
+export async function evaluateSpec(tabId: number, spec: TranslatorSpec, itemFields: string[]): Promise<EvaluateResponse | null> {
+  try {
+    return await sendTo<EvaluateResponse>(tabId, { type: 'evaluate', spec, itemFields });
+  } catch {
+    return null;
+  }
+}
+
+export function highlight(tabId: number | undefined, selector: string) {
+  if (tabId === undefined) return;
+  sendTo(tabId, { type: 'highlight', selector }).catch(() => {});
+}
+
+let pending: { requestId: string; resolve: (p: PickedElement | null) => void } | null = null;
+
+browser.runtime.onMessage.addListener((msg: ContentToPanel) => {
+  if (!pending || msg.requestId !== pending.requestId) return;
+  const { resolve } = pending;
+  pending = null;
+  resolve(msg.type === 'picked' ? msg : null);
+});
+
+/** Starts the element picker; resolves with the picked element or null when cancelled. */
+export function pick(tabId: number, mode: PickMode): Promise<PickedElement | null> {
+  cancelPick(tabId);
+  const requestId = Math.random().toString(36).slice(2);
+  return new Promise((resolve) => {
+    pending = { requestId, resolve };
+    sendTo(tabId, { type: 'pick', requestId, mode }).catch(() => {
+      pending = null;
+      resolve(null);
+    });
+  });
+}
+
+export function cancelPick(tabId: number | undefined) {
+  if (pending) {
+    pending.resolve(null);
+    pending = null;
+  }
+  if (tabId !== undefined) sendTo(tabId, { type: 'cancelPick' }).catch(() => {});
+}
