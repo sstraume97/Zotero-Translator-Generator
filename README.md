@@ -8,6 +8,16 @@ en ferdig web-translator som følger konvensjonene i
 
 ![Sidepanelet](docs/screenshot-panel.png)
 
+## Dokumentasjon
+
+Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
+
+- [Brukerveiledning](docs/brukerveiledning.md): installasjon, arbeidsflyt og alle innstillinger
+- [Redigere eksisterende translatorer](docs/redigere-eksisterende.md)
+- [Referanse for generert kode](docs/generert-kode.md)
+- [Feilsøking og spørsmål](docs/feilsoking.md)
+- [Utviklerveiledning](docs/utvikling.md)
+
 ## Hva den gjør
 
 - **Velg metadata på siden.** Elementvelgeren lager robuste CSS-selektorer, og unngår
@@ -139,4 +149,9 @@ npm run update-schema
 - [Exposing metadata](https://www.zotero.org/support/dev/exposing_metadata)
 - [Citoid: Creating Zotero translators](https://www.mediawiki.org/wiki/Citoid/Creating_Zotero_translators)
 
-Translatorer du lager, får Zoteros standard AGPL-lisensblokk, slik zotero/translators krever.
+## Lisens
+
+Utvidelsen er lisensiert under [MIT-lisensen](LICENSE). © 2026 Sondre Bogen-Straume.
+
+- Translatorer du lager med utvidelsen, får Zoteros standard lisensblokk (GNU Affero General Public License), slik zotero/translators krever. Det gjelder den genererte koden, ikke utvidelsen.
+- `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner, og omfattes ikke av MIT-lisensen.

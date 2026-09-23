@@ -1,0 +1,419 @@
+# Brukerveiledning
+
+Denne veiledningen beskriver hvordan utvidelsen installeres og brukes, og gjennomgår alle innstillingene i sidepanelet i den rekkefølgen de vises. For å åpne og videreutvikle translatorer som allerede finnes, se [Redigere eksisterende translatorer](redigere-eksisterende.md).
+
+## Innhold
+
+1. [Installasjon](#1-installasjon)
+2. [Rask start](#2-rask-start)
+3. [Sidepanelet i oversikt](#3-sidepanelet-i-oversikt)
+4. [Elementvelgeren](#4-elementvelgeren)
+5. [Seksjonene og innstillingene](#5-seksjonene-og-innstillingene)
+   - [5.1 Translator](#51-translator)
+   - [5.2 Elementtype og grunnlag](#52-elementtype-og-grunnlag)
+   - [5.3 Felt](#53-felt)
+   - [5.4 Personer](#54-personer)
+   - [5.5 Emneord](#55-emneord)
+   - [5.6 Vedlegg](#56-vedlegg)
+   - [5.7 Gjenkjenning](#57-gjenkjenning)
+   - [5.8 Forhåndsvisning](#58-forhåndsvisning)
+   - [5.9 Testcaser](#59-testcaser)
+   - [5.10 Kode](#510-kode)
+6. [Prosjekter og lagring](#6-prosjekter-og-lagring)
+7. [Installere og teste translatoren i Zotero](#7-installere-og-teste-translatoren-i-zotero)
+8. [Sende inn til zotero/translators](#8-sende-inn-til-zoterotranslators)
+9. [Språk](#9-språk)
+10. [Tillatelser og personvern](#10-tillatelser-og-personvern)
+
+---
+
+## 1. Installasjon
+
+Utvidelsen er foreløpig ikke publisert i nettleserbutikkene og må bygges fra kildekoden. Det krever [Node.js](https://nodejs.org/) versjon 20 eller nyere.
+
+```bash
+git clone https://github.com/sstraume97/Zotero-Translator-Generator.git
+cd Zotero-Translator-Generator
+npm install
+npm run build:edge      # Microsoft Edge → .output/edge-mv3
+npm run build           # Google Chrome  → .output/chrome-mv3
+npm run build:firefox   # Mozilla Firefox → .output/firefox-mv3
+```
+
+**Microsoft Edge**
+
+1. Åpne `edge://extensions`.
+2. Slå på *Utviklermodus* (nederst til venstre).
+3. Velg *Last inn upakket* og pek på mappen `.output/edge-mv3`.
+
+**Google Chrome**
+
+1. Åpne `chrome://extensions`.
+2. Slå på *Developer mode* (øverst til høyre).
+3. Velg *Load unpacked* og pek på mappen `.output/chrome-mv3`.
+
+**Mozilla Firefox** (versjon 128 eller nyere)
+
+1. Åpne `about:debugging#/runtime/this-firefox`.
+2. Velg *Load Temporary Add-on* og pek på filen `.output/firefox-mv3/manifest.json`.
+3. Midlertidige utvidelser fjernes når Firefox avsluttes, og må lastes inn på nytt ved neste oppstart.
+4. Første gang panelet åpnes på en nettside, vises knappen **Gi tilgang til nettsider**. Firefox behandler tilgang til nettsider som valgfri, og utvidelsen virker ikke før tilgangen er gitt.
+
+Etter en ny versjon av kildekoden (`git pull`) må utvidelsen bygges på nytt og lastes inn på nytt (oppdateringsknappen på utvidelsessiden).
+
+Panelet åpnes ved å klikke på utvidelsesikonet i verktøylinjen. I Edge og Chrome åpnes det som et sidepanel til høyre; i Firefox som en sidestolpe (sidebar). Panelet følger alltid fanen som er aktiv i samme vindu.
+
+## 2. Rask start
+
+Eksempelet under lager en translator for en rapportside med tittel, dato, rapportnummer og forfattere.
+
+1. Gå til en rapportside på nettstedet og åpne panelet. Et nytt prosjekt opprettes automatisk med nettstedets domene som navn og en *target* som passer med domenet.
+2. Fyll inn **Ditt navn (creator)** under *Translator*. Navnet huskes til senere prosjekter.
+3. Velg **Rapport** under *Elementtype*.
+4. Velg **Tittel (title)** i nedtrekkslisten *Legg til felt…*. Elementvelgeren starter automatisk; klikk på tittelen på nettsiden.
+5. Gjenta for **Dato (date)** og **Rapportnummer (reportNumber)**. Datofeltet får oppryddingen *Dato → ISO* automatisk.
+6. Hvis rapportnummeret inneholder mer tekst enn selve nummeret (f.eks. «Rapport IS-3021»), velg *+ opprydding → Hent ut (regex)* og skriv `IS-\d+`.
+7. Åpne *Personer*, klikk **+ Legg til personer** og klikk på én av forfatterne på siden. Alle forfatterne med samme plassering fanges opp.
+8. Åpne *Gjenkjenning* og klikk **Foreslå fra denne siden**, slik at translatoren bare slår til på rapportsider.
+9. Kontroller *Forhåndsvisning*, og klikk **Legg til denne siden som test** under *Testcaser*.
+10. Klikk **Last ned .js** under *Kode*, og installer filen i Zotero (se [kapittel 7](#7-installere-og-teste-translatoren-i-zotero)).
+
+## 3. Sidepanelet i oversikt
+
+**Topplinjen** viser navnet på prosjektet og tre knapper:
+
+| Knapp | Funksjon |
+|---|---|
+| **Ny** | Oppretter et nytt, tomt prosjekt basert på siden du står på. Det forrige prosjektet ligger fortsatt under ☰. |
+| **Åpne…** | Åpner en eksisterende translator fra fil, fra Zotero på maskinen eller fra zotero/translators på GitHub. Se [Redigere eksisterende translatorer](redigere-eksisterende.md). |
+| **☰** | Viser lagrede prosjekter, sortert etter sist endret. Klikk på et prosjekt for å åpne det, eller 🗑 for å slette det fra utvidelsen. |
+
+**Meldingsfelt** vises under topplinjen ved behov:
+
+- **Rødt felt: «Klikk på et element på siden (Esc avbryter)…».** Elementvelgeren er aktiv. **Avbryt** stopper den.
+- **Oransje felt: «Utvidelsen kan ikke lese denne siden».** Vises på sider utvidelsen ikke har lov til å lese, f.eks. nettleserens egne sider (`edge://`, `chrome://`, `about:`), utvidelsesbutikkene og PDF-visninger. Knappen **Gi tilgang til nettsider** ber nettleseren om tilgang; det er bare nødvendig i Firefox.
+- **Importmelding.** Vises etter at en eksisterende translator er åpnet, og forklarer hva som ble gjenkjent. Lukkes med ×. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#4-importmeldingen-og-advarslene).
+
+**Seksjonene** kan foldes inn og ut ved å klikke på overskriften. Til høyre i overskriften vises et merke med status, f.eks. antall felt, antall treff eller hva siden gjenkjennes som.
+
+Alle endringer lagres automatisk (se [kapittel 6](#6-prosjekter-og-lagring)), og forhåndsvisningen oppdateres fortløpende mens du skriver.
+
+## 4. Elementvelgeren
+
+Elementvelgeren lar deg peke ut elementer direkte på nettsiden i stedet for å skrive CSS-selektorer selv. Den startes med knappen **⌖** ved siden av et selektorfelt, og automatisk når et nytt felt eller en ny personrad legges til.
+
+### Bruk
+
+| Handling | Virkning |
+|---|---|
+| Flytte musen over siden | Elementet under musepekeren markeres med en rød ramme, og en etikett viser tagg, id og klasser. |
+| Klikke | Velger det markerte elementet. Klikket følger ikke lenker og aktiverer ikke knapper på siden. |
+| **↑** (pil opp) | Flytter markeringen til foreldreelementet. Nyttig når elementet du vil ha, er dekket av et indre element. |
+| **↓** (pil ned) | Flytter markeringen til det første underelementet. |
+| **Enter** | Velger det markerte elementet (samme som å klikke). |
+| **Esc** | Avbryter uten å endre noe. |
+| **⌖** på nytt, eller **Avbryt** i panelet | Avbryter. |
+
+### To moduser
+
+Velgeren arbeider i én av to moduser, avhengig av hva den er startet fra:
+
+- **Ett element** (felt, PDF-lenke, element som må finnes). Den foreslåtte selektoren peker ut nøyaktig det elementet du klikket på.
+- **Like elementer** (personer, emneord, treff-lenker). Selektoren generaliseres til alle elementer av samme slag i samme område, f.eks. alle forfatterne i forfatterlisten. Mens du beveger musen, vises de andre elementene som ville blitt fanget opp, med stiplet ramme.
+
+### Hvordan selektorene lages
+
+Selektorene lages etter rådene i zotero/translators om å unngå det som ofte endres når et nettsted får nytt utseende:
+
+1. **Stabile kjennetegn prioriteres:** `id` (hvis den ikke ser automatisk generert ut), deretter attributtene `itemprop`, `property`, `name`, `data-testid`, `data-test`, `role`, `rel`, `headers` og `for`, og til slutt inntil to meningsbærende klassenavn.
+2. **Klasser som ignoreres:**
+   - presentasjonsklasser fra CSS-rammeverk: `mt-4`, `col-md-6`, `d-flex`, `text-muted`, `bg-light`, `row`, `container`, `hidden`, `active`, `js-*`, `is-*`, `has-*` o.l.;
+   - genererte klassenavn: `css-1x2y3z`, `sc-AxjAM`, `Title_title__a1B2c`;
+   - klasser med mer enn to sifre.
+3. **Kortest mulig:** velgeren går oppover i dokumentet bare så langt som nødvendig for at selektoren skal være entydig, og forsøker deretter å korte den ned.
+4. **Posisjon brukes sist:** `:nth-of-type(n)` legges bare til når ingenting annet skiller elementet fra søsknene.
+
+### Alternativer og kontroll
+
+Etter at et element er valgt, vises **Alternativer:** under selektorfeltet: en entydig og en generalisert variant, hver med antall treff på siden i parentes. Holder du musen over et alternativ, markeres treffene på siden med blå ramme. Klikk på et alternativ for å bruke det.
+
+Alle selektorfelt kan også redigeres for hånd. Mens musen er over feltet eller feltet har fokus, markeres alle treff på siden med blå ramme, og merket til høyre viser antall treff. Er merket rødt og viser «0 treff», finnes ikke selektoren på siden du står på.
+
+## 5. Seksjonene og innstillingene
+
+### 5.1 Translator
+
+Metadata som havner i translatorens JSON-hode.
+
+| Innstilling | Beskrivelse | Standardverdi |
+|---|---|---|
+| **Navn (label)** | Translatorens navn slik det vises i Zotero, og filnavnet ved nedlasting (`Navn.js`). Konvensjonen i zotero/translators er nettstedets eller utgiverens navn, f.eks. «Helsedirektoratet». | Domenet til siden prosjektet ble opprettet fra |
+| **Ditt navn (creator)** | Forfatteren av translatoren. Brukes i hodet og i lisensblokkens copyright-linje. Verdien huskes og fylles inn i nye prosjekter. | Sist brukte navn |
+| **Target (URL-regex)** | Regulært uttrykk som avgjør hvilke adresser Zotero i det hele tatt vurderer translatoren for. Under feltet vises ✓ *Passer med denne siden* eller ✗ *Passer ikke med denne siden*. Se merknaden under. | `^https?://(www\.)?domene\.no/` |
+| **Prioritet** | Avgjør hvilken translator Zotero velger når flere passer; lavere tall vinner. 100 er standard for nettstedsspesifikke translatorer. Embedded Metadata har lavere prioritet (høyere tall), så en egen translator vinner over EM. | 100 |
+| **Translator-ID** | Unik identifikator (UUID) som Zotero bruker til å skille translatorer fra hverandre. Kan ikke redigeres for hånd. | Ny tilfeldig UUID |
+| **Ny ID** | Gir prosjektet en ny ID. Brukes når du har tatt utgangspunkt i en eksisterende translator og vil lage en *ny*, selvstendig translator i stedet for å erstatte den gamle. Prosjektet flyttes til den nye ID-en i lagringen. | – |
+
+**Merknad om target.** Target bør være så vidt at den dekker alle sidene translatoren skal virke på (både enkeltsider og listesider), men ikke videre. Det er gjenkjenningen i [5.7](#57-gjenkjenning) som skiller mellom sidetyper innenfor target. Porten tas med automatisk hvis adressen har en (f.eks. `localhost:8765`).
+
+**Viktig om translator-ID.** To translatorer med samme ID regnes som samme translator av Zotero. Lagres en fil med samme ID som en installert translator, erstatter den den installerte. Bruk **Ny ID** hvis det ikke er meningen.
+
+### 5.2 Elementtype og grunnlag
+
+| Innstilling | Beskrivelse |
+|---|---|
+| **Elementtype** | Typen element translatoren lager. Listen inneholder alle 37 elementtypene i Zoteros skjema (unntatt notat, vedlegg og kommentar), med navn på norsk eller engelsk. Elementtypen bestemmer hvilke felt og roller som er tilgjengelige i resten av panelet. |
+| **Start med Embedded Metadata (EM), og overstyr bare feltene nedenfor** | Når avkrysset, kjører translatoren først Embedded Metadata på siden og retter deretter bare opp feltene du har mappet. Se forklaringen under. |
+
+**Når bør EM brukes?** Når siden har standardiserte metatagger (typisk `citation_title`, `citation_author`, `DC.title` o.l.), henter EM som regel de fleste feltene riktig på egen hånd, og translatoren trenger bare å rette opp det EM gjør feil eller ikke finner. zotero/translators anbefaler denne fremgangsmåten når den er mulig. Panelet viser en grønn melding når siden ser ut til å egne seg for EM.
+
+Med EM avkrysset endres oppførselen slik:
+
+- Et mappet felt overstyrer EMs verdi **bare hvis translatoren finner en verdi** på siden. Finner den ingenting, beholdes EMs verdi. (Faste verdier overstyrer alltid.)
+- Hvis minst én personrad er fylt ut, erstattes EMs personer i sin helhet av dine.
+- Hvis emneord-selektoren er fylt ut, erstattes EMs emneord av dine.
+- EM legger selv til øyeblikksbilde og eventuell PDF. Er *Lagre øyeblikksbilde* skrudd av, fjernes EMs øyeblikksbilde. Er en PDF-lenke valgt, erstatter den EMs PDF.
+- `url` settes av EM og legges ikke til automatisk.
+- Forhåndsvisningen viser bare dine egne felt, ikke det EM ville ha funnet.
+
+**Metadata på denne siden (N).** En sammenfoldet liste over alle metataggene på siden (`<meta name=…>` og `<meta property=…>`), med nøkkel og verdi. Tekniske tagger som `viewport`, `robots` og `theme-color` er utelatt. Velg et felt i nedtrekkslisten *Bruk for felt…* på en rad for å legge til en mapping som leser taggens `content`. Listen viser også om siden har JSON-LD (`<script type="application/ld+json">`). JSON-LD kan ikke mappes direkte i denne versjonen, men leses av Embedded Metadata.
+
+### 5.3 Felt
+
+Hver mapping henter én verdi og legger den i ett felt på elementet.
+
+**Legge til et felt.** Velg et felt i nedtrekkslisten **Legg til felt…** nederst i seksjonen. Listen viser bare felt som finnes for den valgte elementtypen og ikke allerede er mappet. Elementvelgeren starter automatisk når feltet legges til.
+
+**Automatiske oppryddinger.** Enkelte felt får en passende opprydding når de legges til:
+
+| Felt | Opprydding |
+|---|---|
+| `date`, `dateDecided`, `dateEnacted`, `issueDate`, `filingDate`, `accessDate` | Dato → ISO |
+| `DOI` | Rens DOI |
+| `ISBN` | Rens ISBN |
+| `ISSN` | Rens ISSN |
+
+**Hver feltrad** består av:
+
+- **Overskrift** med feltets navn på norsk/engelsk og det tekniske feltnavnet, en nedtrekksliste for **kilde** og × for å fjerne raden.
+- **Kildefelt**, som avhenger av valgt kilde (se under).
+- **Oppryddinger** (valgfritt).
+- **Verdi:** den ferdige verdien på siden du står på, etter opprydding. «(tom)» betyr at ingen verdi ble funnet. Er et regex-mønster i en opprydding ugyldig, vises feilmeldingen her i rødt.
+
+En rad med rød ramme og teksten *Ikke et felt for denne elementtypen* betyr at feltet ikke finnes for den valgte elementtypen (typisk etter at elementtypen er endret). Raden beholdes, men blir utelatt fra koden.
+
+Mappes samme felt flere ganger (f.eks. via metatagglisten), gjelder den første raden; de øvrige ignoreres både i forhåndsvisningen og i koden.
+
+#### Kilder
+
+| Kilde | Beskrivelse | Innstillinger |
+|---|---|---|
+| **Element på siden** | Leser tekst eller et attributt fra et HTML-element. | CSS-selektor (med ⌖ og treffteller) og **Les** (se under). |
+| **Metatagg** | Leser `content` fra en metatagg. | Nedtrekksliste over metataggene på siden. |
+| **Fast verdi** | Samme tekst på alle sider, f.eks. utgiver eller sted. | Tekstfelt. |
+| **Sidens URL** | Adressen til siden. Nyttig sammen med *Hent ut (regex)*, f.eks. for å hente et ID-nummer fra adressen. | – |
+
+**Les** (for *Element på siden*) avgjør hva som hentes fra elementet:
+
+| Valg | Henter |
+|---|---|
+| **tekst** | Elementets tekstinnhold, med overflødige mellomrom og linjeskift fjernet. |
+| `href`, `src` | Lenkemålet eller bildekilden som **fullstendig adresse** (relative lenker gjøres om). |
+| `content`, `datetime`, `title`, `alt`, `value` | Attributtets verdi slik den står i HTML-en. |
+| Attributter fra det valgte elementet | Etter et klikk i elementvelgeren føyes også andre verdibærende attributter elementet har til listen, f.eks. `data-doi`, `data-date` eller `aria-label`. |
+| **annet attributt…** | Spør etter navnet på et vilkårlig attributt. |
+
+Når et element velges med elementvelgeren, velges **Les** automatisk: `content` for metatagger, `datetime` hvis elementet har det (typisk `<time>`), `src` for bilder, `href` for feltet `url` når elementet er en lenke, og ellers tekst.
+
+Hvis selektoren treffer flere elementer, brukes det første.
+
+#### Oppryddinger
+
+Oppryddinger legges til med **+ opprydding** og utføres i rekkefølge ovenfra og ned. Hver kan fjernes med ×.
+
+| Opprydding | Virkning | Innstillinger | Eksempel |
+|---|---|---|---|
+| **Hent ut (regex)** | Beholder bare den delen av verdien som passer med mønsteret. Har mønsteret en gruppe i parentes, beholdes den første gruppen; ellers hele treffet. Ingen treff gir tom verdi. | mønster | `IS-\d+` på «Rapport IS-3021» → «IS-3021»; `IS-(\d+)` → «3021» |
+| **Erstatt (regex)** | Erstatter alle treff av mønsteret. `$1` osv. i erstatningen viser til grupper. | mønster, erstatning | `\s+-\s+Helsedirektoratet$` → «» fjerner «- Helsedirektoratet» på slutten |
+| **Dato → ISO** | Gjør om en dato til `ÅÅÅÅ-MM-DD` (eller `ÅÅÅÅ-MM`/`ÅÅÅÅ`) med Zoteros `ZU.strToISO`. Forstår Zotero ikke datoen, beholdes den opprinnelige teksten. | – | «12. mars 2024» → «2024-03-12» |
+| **Rens DOI** | Plukker ut en DOI (`10.xxxx/…`) fra teksten. | – | «doi: https://doi.org/10.1000/xyz» → «10.1000/xyz» |
+| **Rens ISBN** | Plukker ut et ISBN-10 eller ISBN-13 og fjerner bindestreker. | – | «ISBN 978-82-8081-123-4» → «9788280811234» |
+| **Rens ISSN** | Plukker ut et ISSN på formen `NNNN-NNNN`. | – | «ISSN 0029-2001» → «0029-2001» |
+| **Title Case** | Gjør teksten om til små bokstaver og deretter engelsk tittelskrift med `ZU.capitalizeTitle`. Egnet for titler skrevet med STORE BOKSTAVER; ikke egnet for norske titler. | – | «VEILEDER OM AUTISME» → «Veileder om Autisme» |
+| **Legg til foran** | Setter tekst foran verdien. | tekst | «IS » + «3021» → «IS 3021» |
+| **Legg til bak** | Setter tekst etter verdien. | tekst | «3021» + «/2024» → «3021/2024» |
+
+Mønstrene er JavaScript-regulære uttrykk. Skråstrek (`/`) trenger ikke escapes. *Hent ut* skiller ikke mellom store og små bokstaver bare hvis mønsteret selv sier det (f.eks. `[Ii]S-\d+`).
+
+### 5.4 Personer
+
+Personer (forfattere, redaktører, oversettere osv.) legges til med **+ Legg til personer**. Elementvelgeren starter i modus *like elementer*, slik at alle forfatterne i en liste fanges opp med ett klikk. Hver rad gjelder én rolle; bruk flere rader for flere roller.
+
+| Innstilling | Beskrivelse |
+|---|---|
+| **Rolle** | Personens rolle, f.eks. Forfatter, Redaktør eller Oversetter. Listen viser rollene som finnes for elementtypen. |
+| **Selektor** | Elementene som inneholder navnene. Hvert treff blir én person (eller flere, se *Del på*). |
+| **Navneformat** | Hvordan navnet er skrevet på siden (se tabellen under). |
+| **Del på (regex)** | Brukes når flere navn står i samme element, f.eks. «Kari Nordmann, Ola Normann og Per Hansen». Teksten deles på mønsteret, og hver del blir én person. Tomme deler hoppes over. Store og små bokstaver behandles likt. |
+
+| Navneformat | Tolkning | Eksempel |
+|---|---|---|
+| **Fornavn Etternavn** | Siste ord er etternavn, resten fornavn. | «Kari Nordmann» → Nordmann, Kari |
+| **Etternavn, Fornavn** | Det som står før kommaet, er etternavn. | «Hansen, Per» → Hansen, Per |
+| **Organisasjon / ett felt** | Hele teksten lagres som ett navn uten oppdeling (Zoteros «enkeltfelt»-modus). Brukes for institusjoner og organisasjoner. | «Helsedirektoratet» → Helsedirektoratet |
+
+Initialer får punktum automatisk (f.eks. «J R Smith» → «Smith, J. R.»), og overflødige skilletegn i begynnelsen og slutten fjernes.
+
+**Eksempler på *Del på*:**
+
+| Tekst på siden | Mønster |
+|---|---|
+| «Kari Nordmann, Ola Normann og Per Hansen» | `,\|\bog\b` |
+| «Smith, J.; Jones, K.» (med *Etternavn, Fornavn*) | `;` |
+| «A. Author and B. Author» | `\band\b\|,` |
+| «Nordmann K / Normann O» | `/` |
+
+Nederst på raden vises personene som ble funnet med denne rollen, og merket på seksjonsoverskriften viser totalt antall personer.
+
+### 5.5 Emneord
+
+| Innstilling | Beskrivelse |
+|---|---|
+| **Emneord-elementer** | Selektor for elementene som inneholder emneordene (typisk lenkene i en «Tema»- eller «Stikkord»-liste). Tekstinnholdet i hvert treff blir ett emneord. Elementvelgeren arbeider i modus *like elementer*. |
+
+La feltet stå tomt for å ikke hente emneord.
+
+### 5.6 Vedlegg
+
+| Innstilling | Beskrivelse | Standardverdi |
+|---|---|---|
+| **Lagre øyeblikksbilde av siden** | Lagrer en kopi av nettsiden som vedlegg («Snapshot»). Siden er allerede lastet, så dette krever ingen ny nedlasting. | På |
+| **PDF-lenke** | Selektor for en lenke til fulltekst-PDF. Lenkemålet (`href`) lastes ned av Zotero og legges ved som «Full Text PDF». Adressen som ble funnet, vises under feltet. | Tom |
+
+zotero/translators anbefaler generiske vedleggsnavn («Snapshot», «Full Text PDF») uten nettstedets navn, og utvidelsen følger dette.
+
+### 5.7 Gjenkjenning
+
+Gjenkjenningen avgjør hva translatoren svarer når Zotero spør om den kan lagre noe fra siden (funksjonen `detectWeb`): en elementtype (enkeltside), «multiple» (listeside) eller ingenting. Merket på overskriften viser hva siden du står på, gjenkjennes som: *gjenkjent som «Rapport»*, *flere (N treff)* eller *ikke gjenkjent*.
+
+| Innstilling | Beskrivelse |
+|---|---|
+| **Elementsider: URL må passe med (regex)** | Regulært uttrykk som adressen må passe med for at siden skal regnes som en enkeltside. ✓ eller ✗ viser om siden du står på passer. |
+| **Foreslå fra denne siden** | Lager et mønster fra adressen du står på: stien beholdes, og siste ledd byttes ut med et jokertegn (`\d+` hvis siste ledd er et tall, ellers `[^/?#]+`). `/rapporter/veileder-om-autisme` blir `/rapporter/[^/?#]+`. |
+| **Elementsider: element må finnes** | Selektor for et element som bare finnes på enkeltsider, f.eks. artikkelens tittel eller metadataboksen. |
+| **Liste-/søkesider (flere elementer)** | Slår på støtte for sider med flere treff (søkeresultater, innholdsfortegnelser, arkivlister). Zotero viser da en liste der brukeren velger hvilke elementer som skal lagres, og translatoren henter hver valgte side. |
+| **Treff-lenker** | Selektor for lenkene til de enkelte treffene. Hver lenke må ha både adresse og tekst; teksten vises i Zoteros valgliste. Velger du et element som ikke er en lenke (f.eks. hele treffraden), legges ` a` til automatisk, slik at selektoren peker på lenkene inni. De første åtte treffene vises under feltet. |
+
+**Slik kombineres innstillingene:**
+
+| URL-mønster eller element satt? | Listesider på? | Resultat |
+|---|---|---|
+| Nei | Nei | Alle sider innenfor target regnes som enkeltsider. |
+| Ja | Nei | Sider som oppfyller *alle* betingelsene, er enkeltsider; andre gjenkjennes ikke. |
+| Ja | Ja | Enkeltsider som over; ellers regnes siden som listeside hvis den har treff-lenker. |
+| Nei | Ja | Sider med treff-lenker er listesider; alle andre er enkeltsider. Panelet viser et tips om å legge til en betingelse, siden en enkeltside med f.eks. en liste over relaterte saker ellers kan bli tatt for en listeside. |
+
+Når både URL-mønster og element er satt, må begge være oppfylt.
+
+### 5.8 Forhåndsvisning
+
+Viser elementet slik translatoren ville laget det fra siden du står på: elementtype, alle felt med verdi, personer, emneord og vedlegg. Forhåndsvisningen oppdateres automatisk når innstillingene endres, når du bytter fane og når siden lastes på nytt.
+
+Forhåndsvisningen er omtrentlig:
+
+- Den bruker forenklede utgaver av Zoteros hjelpefunksjoner (datotolking, navnedeling, DOI/ISBN-rensing). Uvanlige datoformater og navn kan gi et annet resultat i Zotero.
+- Med Embedded Metadata vises bare dine egne felt, ikke det EM ville ha funnet.
+- `libraryCatalog` (katalog) vises med translatorens navn, fordi Zotero fyller dette feltet inn selv etter lagring (unntatt for elementtypen Nettside).
+- `accessDate` (dato for tilgang) settes av Zotero ved lagring og vises ikke.
+
+Testing i Scaffold gir det eksakte resultatet (se [kapittel 7](#7-installere-og-teste-translatoren-i-zotero)).
+
+### 5.9 Testcaser
+
+Testcaser er eksempelsider med forventet resultat. De lagres nederst i translatorfilen (`testCases`) og brukes av Scaffold og av zotero/translators' automatiske tester til å oppdage når et nettsted har endret seg.
+
+| Handling | Virkning |
+|---|---|
+| **Legg til denne siden som test** | Legger til siden du står på, med forhåndsvisningen som forventet resultat. Er siden en listeside, lagres forventet resultat som «multiple». Knappen er grå når siden ikke gjenkjennes. |
+| **Oppdater testen for denne siden** | Vises i stedet når siden allerede har en test, og erstatter det forventede resultatet. |
+| × | Fjerner testen. |
+
+Listen viser adresse og type (*1 element(er)* eller *listeside*). Testcaser fra en translator som er åpnet, beholdes og vises i listen.
+
+Siden forhåndsvisningen er omtrentlig, bør testene kjøres og eventuelt oppdateres i Scaffold før en translator sendes inn. Med Embedded Metadata er det forventede resultatet alltid ufullstendig, og panelet minner om dette.
+
+### 5.10 Kode
+
+| Innstilling | Beskrivelse | Standardverdi |
+|---|---|---|
+| **Generer koden fra innstillingene over** / **Behold den opprinnelige koden (oppdater bare hode og tester)** | Vises bare for prosjekter som er åpnet fra en eksisterende fil. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#5-to-måter-å-lagre-på). | Avhenger av hva som ble gjenkjent |
+| **Bak inn innstillingene i filen, så den kan åpnes her igjen** | Legger innstillingene i en kommentarblokk i filen. Filen kan da åpnes i utvidelsen på en hvilken som helst maskin og redigeres videre uten tap. Blokken påvirker ikke hvordan Zotero kjører translatoren. Slå av for filer som skal sendes inn til zotero/translators. | På for nye prosjekter |
+| **Last ned .js** | Laster ned translatoren med navnet `Navn.js`. Tegn som ikke er tillatt i filnavn (`\ / : * ? " < > \|`), byttes ut med `_`. | – |
+| **Kopier** | Kopierer hele filen til utklippstavlen, f.eks. for å lime den inn i Scaffold. | – |
+| **Vis kode** / **Skjul kode** | Viser eller skjuler den ferdige filen. | Skjult |
+
+Inneholder innstillingene regulære uttrykk som ikke er gyldige (i target, URL-mønster, *Del på* eller oppryddinger), vises en oransje advarsel øverst i seksjonen med de aktuelle mønstrene. Filen kan fortsatt lastes ned, men translatoren vil feile i Zotero når den kommer til et ugyldig mønster.
+
+`lastUpdated` i hodet settes til tidspunktet koden ble laget (UTC). Zotero bruker dette feltet til å avgjøre om en translator er nyere enn den som er installert.
+
+Hva hver innstilling gir av kode, er beskrevet i [Referanse for generert kode](generert-kode.md).
+
+## 6. Prosjekter og lagring
+
+- Hvert prosjekt lagres i utvidelsens egen lagring i nettleseren (`storage.local`), med translator-ID-en som nøkkel. Endringer lagres automatisk under et halvt sekund etter at du slutter å skrive.
+- Prosjektet som sist var åpent, åpnes igjen neste gang panelet åpnes.
+- Et prosjekt inneholder innstillingene, testcasene, lagringsmodus og, for åpnede translatorer, den opprinnelige filen og importmeldingen.
+- Lagrede prosjekter vises under **☰**, sortert etter sist endret. 🗑 sletter prosjektet fra utvidelsen etter bekreftelse; translatorfiler du har lastet ned eller installert i Zotero, berøres ikke.
+- Åpnes en translator med samme ID som et lagret prosjekt, spør utvidelsen om det lagrede prosjektet skal erstattes.
+- Lagringen følger nettleserprofilen og synkroniseres ikke mellom maskiner. For å flytte et prosjekt: last ned filen med *Bak inn innstillingene i filen* på, og åpne den med **Åpne… → Fra fil** på den andre maskinen.
+- Avinstalleres utvidelsen, slettes de lagrede prosjektene.
+
+## 7. Installere og teste translatoren i Zotero
+
+**Installere som fil**
+
+1. Finn Zoteros datamappe: *Rediger → Innstillinger → Avansert → Filer og mapper → Vis datamappe* (på macOS: *Zotero → Innstillinger*).
+2. Legg `.js`-filen i undermappen `translators`.
+3. Start Zotero på nytt. Zotero Connector i nettleseren henter translatoren fra Zotero automatisk.
+
+**Teste i Scaffold**
+
+1. Åpne Scaffold i Zotero: *Verktøy → Utvikler → Translator Editor*.
+2. Lim inn koden (fra **Kopier**) i en ny translator, eller åpne filen du installerte.
+3. Skriv inn adressen til en eksempelside i Scaffolds nettleserfelt, og kjør `detectWeb` og `doWeb` med knappene i verktøylinjen for å se nøyaktig hva Zotero lagrer.
+4. Under fanen *Testing* kan testcasene kjøres, oppdateres og nye legges til.
+5. Lagre i Scaffold for å installere translatoren.
+
+Endrer du translatoren i Scaffold og vil fortsette i utvidelsen, åpner du den lagrede filen med **Åpne…**. Har filen innbakte innstillinger, varsler utvidelsen om at koden er endret for hånd (se [Redigere eksisterende translatorer](redigere-eksisterende.md#3-hva-som-skjer-når-en-fil-åpnes)).
+
+## 8. Sende inn til zotero/translators
+
+Translatorer som kan være nyttige for andre, kan sendes inn til [zotero/translators](https://github.com/zotero/translators) som pull request. Før innsending:
+
+1. Slå **av** *Bak inn innstillingene i filen*.
+2. Kontroller at **Navn** og **Ditt navn** er riktige, og at target ikke er videre enn nødvendig.
+3. Legg til minst én testcase for en enkeltside, og én for en listeside hvis det er støttet.
+4. Kjør og oppdater testene i Scaffold.
+5. Følg retningslinjene i zotero/translators (bl.a. `lint` og testkjøring).
+
+Filer fra utvidelsen har lisensblokken (GNU Affero General Public License) og hodet som zotero/translators krever, og er kontrollert mot deres ESLint-oppsett.
+
+## 9. Språk
+
+Panelet vises på norsk bokmål når nettleserens språk er norsk (bokmål, nynorsk eller «norsk»), og ellers på engelsk. Navnene på elementtyper, felt og roller hentes fra Zoteros egne oversettelser. Den genererte koden bruker alltid Zoteros tekniske (engelske) feltnavn.
+
+## 10. Tillatelser og personvern
+
+| Tillatelse | Hvorfor |
+|---|---|
+| Tilgang til alle nettsider (`<all_urls>`) | Elementvelgeren og forhåndsvisningen må kunne lese siden du står på. Utvidelsen leser bare sider aktivt når panelet er åpent og du arbeider med dem. Tilgangen dekker også Zotero på `127.0.0.1:23119` og GitHub. |
+| `storage` | Lagre prosjekter og navnet ditt lokalt. |
+| `activeTab`, `scripting` | Starte elementvelgeren i fanen du står på, også i faner som var åpne før utvidelsen ble installert. |
+| `sidePanel` (Edge/Chrome) | Vise panelet ved siden av siden. |
+
+Utvidelsen sender ingen data til andre enn:
+
+- **Zotero på egen maskin** (`127.0.0.1:23119`), bare når du åpner dialogen *Åpne…*. Adressen til siden du står på sendes for å finne translatorer som passer.
+- **GitHub** (`api.github.com` og `raw.githubusercontent.com`), bare når du søker i eller åpner en translator fra zotero/translators.
+
+Det finnes ingen analyse, sporing eller ekstern lagring.

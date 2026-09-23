@@ -1,0 +1,122 @@
+# Feilsøking og spørsmål
+
+## Panelet og siden
+
+### «Utvidelsen kan ikke lese denne siden»
+
+Nettleseren tillater ikke utvidelser å lese enkelte sider: nettleserens egne sider (`edge://`, `chrome://`, `about:`), utvidelsesbutikkene (Chrome Web Store, Microsoft Edge Add-ons, addons.mozilla.org), den innebygde PDF-visningen og sider med `file://`-adresser (med mindre det er tillatt i utvidelsens innstillinger). Gå til en vanlig nettside.
+
+I **Firefox** vises meldingen også første gang, fordi tilgang til nettsider må gis eksplisitt. Klikk **Gi tilgang til nettsider**.
+
+### Panelet viser ikke siden jeg står på
+
+Panelet følger den aktive fanen i samme vindu og oppdateres når du bytter fane eller når en side er ferdig lastet. Har siden endret seg uten ny sidelasting (enkelte nettsteder bytter innhold med JavaScript), kan du laste siden på nytt (F5).
+
+### Faner som var åpne før utvidelsen ble installert eller oppdatert
+
+Utvidelsen legger seg inn i slike faner første gang panelet brukes på dem. Oppstår det likevel feil, last siden på nytt.
+
+### Elementvelgeren starter ikke, eller klikk velger ikke noe
+
+- Kontroller at siden ikke er en av sidene nevnt over.
+- Klikk på selve nettsiden én gang først, slik at den har fokus, og prøv igjen.
+- Enkelte elementer ligger under usynlige lag (f.eks. et gjennomsiktig overlegg). Pek på et element i nærheten og bruk **↑** for å gå til foreldreelementet, eller **↓** for første underelement.
+- Innhold i `<iframe>` (innebygde rammer fra et annet nettsted) kan ikke velges. Åpne rammens adresse direkte i en egen fane.
+
+## Selektorer og verdier
+
+### «0 treff» i rødt
+
+Selektoren finnes ikke på siden du står på. Mulige årsaker:
+
+- Du står på en annen type side enn den selektoren ble laget for (f.eks. en listeside).
+- Nettstedet har endret HTML-en. Velg elementet på nytt med ⌖.
+- Selektoren inneholder en klasse eller posisjon som varierer mellom sider. Velg elementet på nytt på en annen side og se om selektoren blir den samme, eller velg et av *Alternativene*.
+
+### Selektoren virker på én side, men ikke på andre
+
+Test alltid på flere eksempelsider. Er selektoren lang eller inneholder `:nth-of-type`, er den ofte for spesifikk. Prøv å redigere den for hånd til et kortere uttrykk med en stabil klasse eller et attributt, og kontroller antall treff. Legg gjerne til flere sider som testcaser.
+
+### Verdien inneholder for mye tekst
+
+Elementet inneholder mer enn verdien (f.eks. «Publisert: 12. mars 2024»). Velg et mer presist element med **↓**, eller legg til *Hent ut (regex)* eller *Erstatt (regex)*. *Dato → ISO* finner som regel datoen selv om det står annen tekst rundt den.
+
+### Datoen blir ikke gjort om til ISO
+
+Forhåndsvisningen forstår vanlige norske og engelske formater (`12.03.2024`, `12. mars 2024`, `March 12, 2024`, `2024-03-12`, `mars 2024`, `2024`). Zotero forstår flere formater enn forhåndsvisningen. Forstår Zotero heller ikke datoen, lagres den opprinnelige teksten, og Zotero forsøker å tolke den ved lagring. Kontroller resultatet i Scaffold.
+
+### Navnene deles feil
+
+- Står navnene som «Etternavn, Fornavn», velg dette navneformatet.
+- Står flere navn i samme element, bruk *Del på (regex)*. Pass på at skilletegnet ikke også brukes inni navnene; kommaet i «Hansen, Per» kan ikke både skille personer og etternavn fra fornavn. Del da på noe annet (f.eks. `;`), eller velg hvert navn som eget element.
+- Institusjoner bør bruke *Organisasjon / ett felt*.
+
+### «Disse regulære uttrykkene er ugyldige …»
+
+Et av mønstrene i target, URL-mønsteret, *Del på* eller en opprydding kan ikke tolkes som regulært uttrykk, ofte fordi en parentes eller hakeparentes mangler (`IS-(\d+` i stedet for `IS-(\d+)`). Mønstrene listes i advarselen under *Kode*. Rett dem før du laster ned translatoren. Tegn med spesiell betydning (`. * + ? ( ) [ ] { } | ^ $ \`) må escapes med `\` når de skal matches bokstavelig.
+
+### Et felt har rød ramme
+
+Feltet finnes ikke for den valgte elementtypen, typisk etter at elementtypen er endret. Fjern raden eller velg en elementtype som har feltet. Raden blir utelatt fra koden.
+
+## Resultat i Zotero
+
+### Forhåndsvisningen er riktig, men Zotero lagrer noe annet
+
+- Forhåndsvisningen bruker forenklede utgaver av Zoteros hjelpefunksjoner (se [Brukerveiledning](brukerveiledning.md#58-forhåndsvisning)). Kjør translatoren i Scaffold for å se det eksakte resultatet.
+- En annen translator kan ha vunnet. Kontroller at target passer (✓ under *Target*), og at prioriteten er lavere (et lavere tall) enn konkurrerende translatorer. Zotero Connector-ikonet viser hvilken translator som brukes når du holder musen over det.
+- Filen er ikke lastet inn. Kontroller at den ligger i `translators`-mappen, og start Zotero på nytt.
+
+### Forhåndsvisningen er riktig, men listesider gir tomme elementer
+
+På listesider henter translatoren hver valgte side på nytt (`requestDocument`) og får da den statiske HTML-en fra serveren. Nettsteder som bygger innholdet med JavaScript etter at siden er lastet, har ikke metadataene i denne HTML-en, selv om de er synlige i nettleseren. Kontroller ved å se sidekilden (Ctrl+U). Står metadataene ikke der, må translatoren bruke nettstedets API, og det må gjøres i kode. Metatagger i `<head>` finnes nesten alltid i den statiske HTML-en; det er ett argument for å bruke dem (eller Embedded Metadata) der det er mulig.
+
+### Translatoren ble borte eller endret seg etter en stund
+
+Translatorer med samme ID som en translator i zotero/translators erstattes når Zotero henter oppdateringer. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#8-viktig-om-translator-id-og-automatiske-oppdateringer).
+
+## Åpne eksisterende translatorer
+
+### «Zotero kjører ikke (eller connector-serveren er av)»
+
+Start Zotero desktop. Utvidelsen kontakter Zotero på `http://127.0.0.1:23119`, den samme adressen som Zotero Connector bruker. Brannmur eller sikkerhetsprogramvare som blokkerer lokale tilkoblinger, kan også gi denne meldingen.
+
+### «Kunne ikke laste: GitHub: HTTP 403»
+
+GitHub tillater 60 uautentiserte forespørsler i timen per IP-adresse. Vent en stund, eller last ned filen fra [zotero/translators](https://github.com/zotero/translators) og åpne den med **Fra fil**.
+
+### Importmeldingen er oransje
+
+Deler av koden kunne ikke gjøres om til innstillinger. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#4-importmeldingen-og-advarslene) for hva hver advarsel betyr, og [kapittel 5](redigere-eksisterende.md#5-to-måter-å-lagre-på) der for hvordan du lagrer uten å miste kode.
+
+### Endringene mine i panelet kommer ikke med i filen
+
+Prosjektet står i modusen *Behold den opprinnelige koden*. I denne modusen oppdateres bare hode og tester. Bytt til *Generer koden fra innstillingene over* hvis du vil at innstillingene skal styre koden, og vær klar over at logikk som ikke ble gjenkjent, da forsvinner.
+
+## Lagring
+
+### Prosjektene mine er borte
+
+Prosjekter lagres i nettleserprofilen. De forsvinner hvis utvidelsen avinstalleres eller nettleserdata for utvidelsen slettes. I Firefox kan data for en midlertidig lastet utvidelse gå tapt når den fjernes ved omstart. Last ned filene med *Bak inn innstillingene i filen* på som sikkerhetskopi; de kan åpnes igjen med **Åpne… → Fra fil**.
+
+### Kan jeg bruke prosjektene på en annen maskin?
+
+Ikke direkte. Last ned translatoren med innbakte innstillinger og åpne filen på den andre maskinen.
+
+## Spørsmål
+
+### Må jeg kunne JavaScript?
+
+Nei, for translatorer som leser verdier direkte fra siden. Kunnskap om CSS-selektorer og regulære uttrykk er nyttig for å finjustere. For translatorer som må hente data fra et API, lese eksportformater (RIS, BibTeX) eller håndtere spesielle tilfeller, gir utvidelsen et utgangspunkt som videreutvikles i kode.
+
+### Hva er forskjellen på «target» og URL-mønsteret under «Gjenkjenning»?
+
+*Target* avgjør om Zotero i det hele tatt spør translatoren; den bør dekke hele nettstedet. URL-mønsteret under *Gjenkjenning* avgjør deretter om siden er en enkeltside. Listesider trenger også å være innenfor target.
+
+### Bør jeg bruke Embedded Metadata?
+
+Ja, når siden har `citation_*`- eller Dublin Core-metatagger. EM håndterer mange detaljer (personer, datoer, PDF-er, DOI-er) robust, og translatoren trenger bare å rette opp det som mangler. Panelet viser en grønn melding når siden ser ut til å egne seg.
+
+### Hvilken lisens får translatorene jeg lager?
+
+Translatorene får Zoteros standard lisensblokk (GNU Affero General Public License, versjon 3 eller senere), som zotero/translators krever. Selve utvidelsen er lisensiert under MIT.
