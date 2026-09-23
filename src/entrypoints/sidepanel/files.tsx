@@ -1,52 +1,114 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Sondre Bogen-Straume
 
-// Tags and attachments (snapshot + list of files and links).
+// Tags, notes and attachments (snapshot + list of files and links).
 
 import type { Evaluation } from '@/lib/evaluate';
 import { t } from '@/lib/i18n';
-import { FILE_KINDS, newFileAttachment, type FileAttachment, type FileKind, type TranslatorSpec } from '@/lib/model';
+import type { PageInfo } from '@/lib/messages';
+import { emptySelector, FILE_KINDS, newFileAttachment, uid, type FileAttachment, type FileKind, type NoteMapping, type TranslatorSpec } from '@/lib/model';
 import { Alternatives, Field, Section, SelectorInput } from './components';
-import { RulesChips, type UpdateSpec } from './mapping';
+import { ChainEditor, ListFromSelect, RulesChips, SourceEditor, Transforms, type UpdateSpec } from './mapping';
 import type { PickApi } from './App';
 
 const TEXT_ATTRIBUTES = ['', 'content', 'title', 'alt'];
 const URL_ATTRIBUTES = ['', 'src', 'content', 'data-href', 'data-url'];
 
-export function TagsSection(props: { spec: TranslatorSpec; updateSpec: UpdateSpec; evaluation: Evaluation | null; tabId?: number; pickApi: PickApi }) {
+export function TagsSection(props: { spec: TranslatorSpec; updateSpec: UpdateSpec; evaluation: Evaluation | null; page: PageInfo | null; tabId?: number; pickApi: PickApi }) {
   const { spec, updateSpec, pickApi } = props;
   const tags = spec.tags;
+  const active = tags.from === 'value' ? tags.value.kind !== 'selector' || !!tags.value.selector : !!tags.selector;
   return (
-    <Section title={t.secTags} badge={tags.selector ? <span class="count">{props.evaluation?.item.tags.length ?? 0}</span> : null}>
-      <Field label={t.tagSelector}>
-        <div class="row">
-          <SelectorInput
-            value={tags.selector}
-            tabId={props.tabId}
-            count={props.evaluation?.tagMatches}
-            picking={pickApi.picking === 'tags'}
-            onInput={(v) => updateSpec((s) => { s.tags.selector = v; })}
-            onPick={() =>
-              pickApi.start('tags', 'similar', (p) =>
-                updateSpec((s) => {
-                  s.tags.selector = p.candidates[0].selector;
-                  if (p.tag === 'meta') s.tags.attribute = 'content';
-                }),
-              )
-            }
-          />
-          <select class="attr" title={t.readAttr} value={tags.attribute} onChange={(e) => updateSpec((s) => { s.tags.attribute = (e.target as HTMLSelectElement).value; })}>
-            {[...new Set([...TEXT_ATTRIBUTES, tags.attribute])].map((a) => <option value={a}>{a || t.attrText}</option>)}
-          </select>
-        </div>
-      </Field>
-      <Alternatives candidates={pickApi.lastPick.tags?.candidates} current={tags.selector} tabId={props.tabId} onChoose={(sel) => updateSpec((s) => { s.tags.selector = sel; })} />
+    <Section title={t.secTags} badge={active ? <span class="count">{props.evaluation?.item.tags.length ?? 0}</span> : null}>
+      <ListFromSelect value={tags.from} onChange={(v) => updateSpec((s) => { s.tags.from = v; })} />
+      {tags.from === 'value' ? (
+        <SourceEditor
+          source={tags.value}
+          onChange={(src) => updateSpec((s) => { s.tags.value = src; })}
+          pickKey="tags"
+          page={props.page}
+          tabId={props.tabId}
+          pickApi={pickApi}
+          allowTemplate
+        />
+      ) : (
+        <>
+          <Field label={t.tagSelector}>
+            <div class="row">
+              <SelectorInput
+                value={tags.selector}
+                tabId={props.tabId}
+                count={props.evaluation?.tagMatches}
+                picking={pickApi.picking === 'tags'}
+                onInput={(v) => updateSpec((s) => { s.tags.selector = v; })}
+                onPick={() =>
+                  pickApi.start('tags', 'similar', (p) =>
+                    updateSpec((s) => {
+                      s.tags.selector = p.candidates[0].selector;
+                      if (p.tag === 'meta') s.tags.attribute = 'content';
+                    }),
+                  )
+                }
+              />
+              <select class="attr" title={t.readAttr} value={tags.attribute} onChange={(e) => updateSpec((s) => { s.tags.attribute = (e.target as HTMLSelectElement).value; })}>
+                {[...new Set([...TEXT_ATTRIBUTES, tags.attribute])].map((a) => <option value={a}>{a || t.attrText}</option>)}
+              </select>
+            </div>
+          </Field>
+          <Alternatives candidates={pickApi.lastPick.tags?.candidates} current={tags.selector} tabId={props.tabId} onChoose={(sel) => updateSpec((s) => { s.tags.selector = sel; })} />
+        </>
+      )}
       <Field label={t.splitOn}>
         <input class="mono" placeholder=",|;" value={tags.split} onInput={(e) => updateSpec((s) => { s.tags.split = (e.target as HTMLInputElement).value; })} />
       </Field>
+      <Transforms transforms={tags.transforms} onChange={(ts) => updateSpec((s) => { s.tags.transforms = ts; })} label={t.eachCleanup} />
       {props.evaluation && props.evaluation.item.tags.length > 0 && (
         <div class="value">{props.evaluation.item.tags.map((x) => x.tag).join(' · ')}</div>
       )}
+    </Section>
+  );
+}
+
+export function NotesSection(props: { spec: TranslatorSpec; updateSpec: UpdateSpec; evaluation: Evaluation | null; page: PageInfo | null; tabId?: number; pickApi: PickApi }) {
+  const { spec, updateSpec } = props;
+  const edit = (id: string, fn: (n: NoteMapping) => void) =>
+    updateSpec((s) => {
+      const n = s.notes.find((x) => x.id === id);
+      if (n) fn(n);
+    });
+  const add = () => {
+    const note: NoteMapping = { id: uid(), title: '', source: emptySelector(), fallbacks: [], transforms: [], rules: [] };
+    updateSpec((s) => { s.notes.push(note); });
+    props.pickApi.start(note.id, 'single', (p) => edit(note.id, (n) => { n.source = { kind: 'selector', selector: p.candidates[0].selector, attribute: '' }; }));
+  };
+  const count = props.evaluation?.item.notes.length ?? 0;
+  return (
+    <Section title={t.secNotes} open={spec.notes.length > 0} badge={spec.notes.length ? <span class="count">{count}</span> : null}>
+      {spec.notes.length === 0 && <p class="hint">{t.noNotes}</p>}
+      {spec.notes.map((n, i) => {
+        const text = props.evaluation?.notes[n.id];
+        return (
+          <div class="mapping" key={n.id}>
+            <div class="mapping-head">
+              <input value={n.title} placeholder={t.noteTitle} onInput={(e) => edit(n.id, (x) => { x.title = (e.target as HTMLInputElement).value; })} />
+              <button type="button" class="icon" title={t.remove} onClick={() => updateSpec((s) => { s.notes.splice(i, 1); })}>×</button>
+            </div>
+            <ChainEditor
+              chain={n}
+              onChange={(c) => edit(n.id, (x) => { x.source = c.source; x.fallbacks = c.fallbacks; x.transforms = c.transforms; })}
+              pickKey={n.id}
+              page={props.page}
+              tabId={props.tabId}
+              pickApi={props.pickApi}
+              allowAll
+              allowTemplate
+            />
+            <RulesChips spec={spec} value={n.rules} onChange={(r) => edit(n.id, (x) => { x.rules = r; })} />
+            <div class={`value note ${text ? '' : 'empty'}`}>{text || t.empty}</div>
+          </div>
+        );
+      })}
+      <button type="button" onClick={add}>{t.addNote}</button>
     </Section>
   );
 }

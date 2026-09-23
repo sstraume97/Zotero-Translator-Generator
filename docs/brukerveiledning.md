@@ -14,11 +14,12 @@ Denne veiledningen beskriver hvordan utvidelsen installeres og brukes, og gjenno
    - [5.3 Felt](#53-felt)
    - [5.4 Personer](#54-personer)
    - [5.5 Emneord](#55-emneord)
-   - [5.6 Vedlegg](#56-vedlegg)
-   - [5.7 Gjenkjenning](#57-gjenkjenning)
-   - [5.8 Forhåndsvisning](#58-forhåndsvisning)
-   - [5.9 Testcaser](#59-testcaser)
-   - [5.10 Kode](#510-kode)
+   - [5.6 Notater](#56-notater)
+   - [5.7 Vedlegg](#57-vedlegg)
+   - [5.8 Gjenkjenning](#58-gjenkjenning)
+   - [5.9 Forhåndsvisning](#59-forhåndsvisning)
+   - [5.10 Testcaser](#510-testcaser)
+   - [5.11 Kode](#511-kode)
 6. [Prosjekter og lagring](#6-prosjekter-og-lagring)
 7. [Installere og teste translatoren i Zotero](#7-installere-og-teste-translatoren-i-zotero)
 8. [Sende inn til zotero/translators](#8-sende-inn-til-zoterotranslators)
@@ -168,7 +169,7 @@ Metadata som havner i translatorens JSON-hode.
 | **Translator-ID** | Unik identifikator (UUID) som Zotero bruker til å skille translatorer fra hverandre. Kan ikke redigeres for hånd. | Ny tilfeldig UUID |
 | **Ny ID** | Gir prosjektet en ny ID. Brukes når du har tatt utgangspunkt i en eksisterende translator og vil lage en *ny*, selvstendig translator i stedet for å erstatte den gamle. Prosjektet flyttes til den nye ID-en i lagringen. | – |
 
-**Merknad om target.** Target bør være så vidt at den dekker alle sidene translatoren skal virke på (både enkeltsider og listesider), men ikke videre. Det er gjenkjenningen i [5.7](#57-gjenkjenning) som skiller mellom sidetyper innenfor target. Porten tas med automatisk hvis adressen har en (f.eks. `localhost:8765`).
+**Merknad om target.** Target bør være så vidt at den dekker alle sidene translatoren skal virke på (både enkeltsider og listesider), men ikke videre. Det er gjenkjenningen i [5.7](#58-gjenkjenning) som skiller mellom sidetyper innenfor target. Porten tas med automatisk hvis adressen har en (f.eks. `localhost:8765`).
 
 **Viktig om translator-ID.** To translatorer med samme ID regnes som samme translator av Zotero. Lagres en fil med samme ID som en installert translator, erstatter den den installerte. Bruk **Ny ID** hvis det ikke er meningen.
 
@@ -252,6 +253,7 @@ Hver mapping henter én verdi og legger den i ett felt på elementet.
 - **Kilde**, med innstillinger som avhenger av kilden (se under).
 - **+ hvis tom, bruk …** (valgfritt): reservekilder, se under.
 - **Oppryddinger** (valgfritt).
+- **Bare når …** (valgfritt): en betingelse for at feltet skal settes, se under.
 - **Gjelder for** (bare med typeregler).
 - **Verdi:** den ferdige verdien på siden du står på, etter reservekilder og opprydding. «(tom)» betyr at ingen verdi ble funnet. Er et regex-mønster i en opprydding ugyldig, vises feilmeldingen her i rødt. Gjelder ikke feltet for typen til siden du står på, står det *Gjelder ikke for typen til denne siden*, og raden vises nedtonet.
 
@@ -266,8 +268,10 @@ Mappes samme felt flere ganger for samme type, gjelder den første raden; de øv
 | **Element på siden** | Leser tekst eller et attributt fra et HTML-element. | CSS-selektor (med ⌖ og treffteller), **Les**, **Ignorer elementer** og **Alle treff** (se under). |
 | **Metatagg** | Leser `content` fra en metatagg. | Nedtrekksliste over metataggene på siden. |
 | **Etikett i faktaboks** | Finner et element med teksten (f.eks. «Dato») og leser verdien ved siden av. Se under. | Etikettens tekst. |
+| **JSON-LD (schema.org)** | Leser en verdi fra sidens JSON-LD, f.eks. `headline` eller `author.name`. Se under. | Sti, med forslag fra siden. |
 | **Fast verdi** | Samme tekst på alle sider, f.eks. utgiver eller sted. | Tekstfelt. |
 | **Sidens URL** | Adressen til siden. Nyttig sammen med *Hent ut (regex)*, f.eks. for å hente et ID-nummer fra adressen. | – |
+| **Sett sammen (mal)** | Setter sammen flere verdier til én tekst, f.eks. «Lov 20. mai 2005 nr. 28 om straff». Se under. | Mal og én kilde per del. |
 
 **Les** (for *Element på siden*) avgjør hva som hentes fra elementet:
 
@@ -286,6 +290,43 @@ Når et element velges med elementvelgeren, velges **Les** automatisk: `content`
 **Alle treff, skilt med** (avkrysning): leser alle elementene selektoren treffer, og slår verdiene sammen med skilletegnet i feltet (standard `, `). Skriv `\n` for linjeskift, f.eks. for historikk i *Ekstra* (`extra`). Tomme verdier hoppes over. Uten avkrysning brukes det første treffet.
 
 **Etikett i faktaboks** leter etter et element (`dt`, `th`, `td`, `strong`, `b`, `label`, `span` eller `div`) med nøyaktig den oppgitte teksten, uten hensyn til store og små bokstaver og et eventuelt kolon på slutten. Verdien er teksten i elementet rett etter (`<dt>Dato</dt><dd>…</dd>`, `<th>Dato</th><td>…</td>`), eller, hvis det ikke finnes, resten av teksten i det omsluttende elementet (`<p><strong>Dato:</strong> 12. mars 2024</p>`). Kilden er nyttig når faktabokser mangler faste klasser, slik som på Lovdata.
+
+#### Sett sammen (mal)
+
+En mal er en tekst med plassholdere: `{navn}` settes inn med verdien til delen med det navnet. Tekst i hakeparenteser `[ … ]` utelates når en av verdiene inni er tom. Mellomrom som blir til overs når en verdi mangler, fjernes.
+
+Eksempelet fra Lovdata lager hele lovtittelen:
+
+| Del | Kilde og opprydding | Verdi |
+|---|---|---|
+| Mal | `{type} {dato} [nr. {nr}] {tittel}` | – |
+| `{type}` | Sidens URL → *Hent ut (regex)* `/(lov\|forskrift)/` → *Slå opp i tabell* (`lov = Lov`, `forskrift = Forskrift`) | «Lov» |
+| `{dato}` | Etikett «Dato» → *Hent ut (regex)* `\d{4}-\d{2}-\d{2}` → *Skriv ut dato* (norsk) | «20. mai 2005» |
+| `{nr}` | Etikett «Dato» → *Hent ut (regex)* `\d{4}-\d{2}-\d{2}-(\d+)` | «28» |
+| `{tittel}` | Element `title` → *Erstatt* ` - Lovdata` og `^Lov\s+` med ingenting | «om straff (straffeloven)» |
+| **Resultat** | | «Lov 20. mai 2005 nr. 28 om straff (straffeloven)» |
+
+Har loven ikke nummer, blir resultatet «Lov 20. mai 2005 om straff (straffeloven)», fordi `[nr. {nr}]` utelates.
+
+Når malen skrives, legges det til en del for hver ny plassholder. Hver del har egen kilde, egne reservekilder og egne oppryddinger, som et felt, men en del kan ikke selv være en mal. Navn på plassholdere kan bare inneholde bokstavene a–z, sifre og `_` (skriv `{ar}`, ikke `{år}`). Deler som ikke lenger står i malen, merkes *står ikke i malen* og kan fjernes med ×.
+
+#### JSON-LD
+
+Mange nettsteder har metadata som JSON-LD (schema.org) i en `<script type="application/ld+json">`. Kilden leser en verdi etter en sti med punktum, f.eks. `headline`, `datePublished`, `author.name` eller `isPartOf.issn`. Feltet foreslår stiene som finnes på siden du står på, med en eksempelverdi.
+
+- Et `@graph` med flere objekter gjennomsøkes, og det første objektet der stien gir en verdi, brukes.
+- Lister følges automatisk: `author.name` gir navnene til alle forfatterne, skilt med `; `. Med *Del på* `;` under *Personer* blir hver av dem én person.
+- JSON-LD som ikke kan leses, hoppes over.
+
+Embedded Metadata leser også JSON-LD. Kilden er nyttig når du ikke bygger på EM, eller vil overstyre ett felt.
+
+#### Bare når … (betingelse)
+
+Med **Bare når …** settes feltet bare når en verdi på siden passer (eller ikke passer) med et mønster. Verdien velges med samme kilder som ellers, og mønsteret er et regulært uttrykk der store og små bokstaver behandles likt.
+
+Eksempel fra Regjeringen.no: *Kort tittel* settes til `og:title` («NOU 2026: 6») bare når `DC.Title` passer med ` - `, altså når dokumentet har en undertittel.
+
+Er betingelsen ikke oppfylt på siden du står på, står det *Betingelsen er ikke oppfylt på denne siden, så feltet settes ikke.* Med Embedded Metadata beholdes da verdien fra EM. Som for andre felt gjelder den første raden for et felt; en senere rad for samme felt brukes ikke selv om betingelsen på den første ikke er oppfylt.
 
 #### Reservekilder
 
@@ -306,8 +347,12 @@ Oppryddinger legges til med **+ opprydding** og utføres i rekkefølge ovenfra o
 | **Title Case** | Gjør teksten om til små bokstaver og deretter engelsk tittelskrift med `ZU.capitalizeTitle`. Egnet for titler skrevet med STORE BOKSTAVER; ikke egnet for norske titler. | – | «VEILEDER OM AUTISME» → «Veileder om Autisme» |
 | **Legg til foran** | Setter tekst foran verdien. | tekst | «IS » + «3021» → «IS 3021» |
 | **Legg til bak** | Setter tekst etter verdien. | tekst | «3021» + «/2024» → «3021/2024» |
+| **Slå opp i tabell** | Bytter ut verdien med verdien i en tabell. Verdier som ikke står i tabellen, beholdes eller blir tomme. | navn på tabellen, én linje per verdi (`verdi = erstatning`), hva som skjer med verdier som ikke står der | `hr` → «Norges Høyesterett» |
+| **Skriv ut dato** | Skriver en dato ut med månedsnavn, på norsk eller engelsk. Tar alle datoformater som *Dato → ISO* forstår. En dato Zotero ikke forstår, beholdes. | norsk eller engelsk | «2005-05-20» → «20. mai 2005» / «May 20, 2005» |
 
 Mønstrene er JavaScript-regulære uttrykk. Skråstrek (`/`) trenger ikke escapes. *Hent ut* og *Erstatt* skiller mellom store og små bokstaver med mindre mønsteret selv sier noe annet (f.eks. `[Ii]S-\d+`).
+
+**Tabeller.** Oppslaget skiller mellom store og små bokstaver og må passe med hele verdien. Tabellen blir en egen variabel øverst i koden, med navnet skrevet med store bokstaver (`Domstoler` → `DOMSTOLER`). Tabellen redigeres i tekstfeltet og lagres når feltet forlates; linjer uten `=` hoppes over, og står en verdi flere ganger, gjelder den første. To ulike tabeller med samme navn får `_2` osv. i koden.
 
 **Tips: verdier som tas bort.** En *Erstatt*-opprydding som gir tom verdi, gjør at feltet ikke settes. Det kan brukes til å fjerne kjente ubrukelige verdier, f.eks. `^regjeringen\.no$` for en utgiver som bare er nettstedets navn.
 
@@ -318,10 +363,13 @@ Personer (forfattere, redaktører, oversettere osv.) legges til med **+ Legg til
 | Innstilling | Beskrivelse |
 |---|---|
 | **Rolle** | Personens rolle, f.eks. Forfatter, Redaktør eller Oversetter. Listen viser rollene som finnes for elementtypene i bruk. |
+| **Hentes fra** | *Alle elementer som passer* (standard): hvert element selektoren treffer, gir ett navn (eller flere med *Del på*). *Én verdi*: navnet eller navnene hentes fra én kilde, som for felt: etikett i faktaboks, metatagg, JSON-LD, mal osv. |
 | **Selektor** | Elementene som inneholder navnene. Hvert treff blir én person (eller flere, se *Del på*). |
 | **Les** | *tekst* (standard) eller et attributt: `content` for metatagger (f.eks. `meta[name="DC.Creator"]`), `title`, `alt`, `aria-label`. Velges automatisk når du peker på en metatagg. |
+| **Kilde** | Med *Én verdi*: kilden, med de samme valgene som for felt (uten reservekilder). |
 | **Navneformat** | Hvordan navnet er skrevet på siden (se tabellen under). |
 | **Del på (regex)** | Brukes når flere navn står i samme element, f.eks. «Kari Nordmann, Ola Normann og Per Hansen». Verdien deles på mønsteret, og hver del blir én person. Tomme deler hoppes over. Store og små bokstaver behandles likt. |
+| **Opprydding av hvert navn** | Oppryddinger som utføres på hvert navn etter delingen, f.eks. *Erstatt* for å fjerne en tittel som «Dommer» foran navnet. Samme oppryddinger som for felt. |
 | **Gjelder for** | Bare med typeregler, f.eks. departementet som institusjonell forfatter bare for rundskriv. |
 
 | Navneformat | Tolkning | Eksempel |
@@ -341,19 +389,45 @@ Initialer får punktum automatisk (f.eks. «J R Smith» → «Smith, J. R.»), o
 | «A. Author and B. Author» | `\band\b\|,` |
 | «Nordmann K / Normann O» | `/` |
 
+**Eksempler fra Lovdata og Regjeringen.no:**
+
+| Tekst på siden | Innstillinger | Personer |
+|---|---|---|
+| Faktaboks «Departement: Justis- og beredskapsdepartementet» | *Én verdi*, etikett «Departement», *Organisasjon* | Justis- og beredskapsdepartementet |
+| «Dommerne Wenche Elizabeth Arntzen, Erik Thyness … og Hilde Indreberg.» | Selektor `#metaField_rettsmedlemmer`, *Del på* `,\s*\|\s+og\s+`, *Erstatt* `^(Dommerne\|Dommer\|…)\s+` og `\.$` med ingenting | Fem personer, fornavn og etternavn |
+| `DC.Description` «Innovasjons- og samskapingsutvalget ble oppnevnt …» | *Én verdi*, metatagg `DC.Description`, *Hent ut (regex)* som finner «…utvalget», *Organisasjon* | Innovasjons- og samskapingsutvalget |
+
 Nederst på raden vises personene som ble funnet med denne rollen, og merket på seksjonsoverskriften viser totalt antall personer.
 
 ### 5.5 Emneord
 
 | Innstilling | Beskrivelse |
 |---|---|
+| **Hentes fra** | *Alle elementer som passer* (standard) eller *Én verdi* (se [Personer](#54-personer)). |
 | **Emneord-elementer** | Selektor for elementene som inneholder emneordene (typisk lenkene i en «Tema»- eller «Stikkord»-liste, eller metatagger som `meta[name="DC.Subject"]`). Hvert treff gir ett emneord, eller flere med *Del på*. Elementvelgeren arbeider i modus *like elementer*. |
 | **Les** | *tekst* (standard) eller et attributt (`content` for metatagger, `title`, `alt`). |
 | **Del på (regex)** | Deler hver verdi i flere emneord, f.eks. `,` for «Arbeidsliv, Forskning, Kultur». Tomme deler hoppes over. |
+| **Opprydding av hvert navn eller emneord** | Oppryddinger for hvert emneord etter delingen. |
 
 Gjentatte metatagger (flere `<meta name="DC.Subject">`) gir ett emneord per tagg uten *Del på*. Emneordene som ble funnet, vises under innstillingene. La selektoren stå tom for å ikke hente emneord.
 
-### 5.6 Vedlegg
+Eksempel fra Lovdata: stikkordene i en dom står som tekst før en rekke lenker («Strafferett. Grovt bedrageri. Reindrift.»). Med *Én verdi*, elementet `#metaField_stikkord` med *Ignorer elementer* `a`, og *Del på* `\.\s*`, blir hvert stikkord ett emneord.
+
+### 5.6 Notater
+
+Notater lagres sammen med elementet i Zotero, f.eks. henvisningene i en dom eller en innholdsfortegnelse. Et notat legges til med **+ Legg til notat**, og elementvelgeren starter.
+
+| Innstilling | Beskrivelse |
+|---|---|
+| **Overskrift** | Valgfri overskrift øverst i notatet. |
+| **Kilde, reservekilder og oppryddinger** | Som for felt, også mal, alle treff og *Ignorer elementer*. |
+| **Gjelder for** | Bare med typeregler. |
+
+Teksten legges i et avsnitt; tegn som `<` og `&` vises som tekst, og linjeskift (`\n`, f.eks. fra *Alle treff, skilt med* `\n` eller en *Erstatt*-opprydding) blir linjeskift i notatet. Et tomt notat lagres ikke. Nederst på raden vises teksten på siden du står på.
+
+Eksempel fra Lovdata: *Henvisninger i teksten* fra `#metaField_henvisning`, med *Erstatt* `\s*\|\s*` → `\n`, gir ett notat med én lov per linje.
+
+### 5.7 Vedlegg
 
 | Innstilling | Beskrivelse | Standardverdi |
 |---|---|---|
@@ -389,7 +463,7 @@ Under raden vises vedleggene den gir på siden du står på, med tittel og filna
 
 zotero/translators anbefaler generiske vedleggsnavn («Snapshot», «Full Text PDF») uten nettstedets navn. For eget bruk kan lenketekster som «Vedlegg 1: …» være mer informative. Om Zotero faktisk laster ned filene, avhenger av innstillingene i Zotero.
 
-### 5.7 Gjenkjenning
+### 5.8 Gjenkjenning
 
 Gjenkjenningen avgjør hva translatoren svarer når Zotero spør om den kan lagre noe fra siden (funksjonen `detectWeb`): en elementtype (enkeltside), «multiple» (listeside) eller ingenting. Merket på overskriften viser hva siden du står på, gjenkjennes som: *gjenkjent som «Rapport»*, *flere (N treff)* eller *ikke gjenkjent*.
 
@@ -412,7 +486,7 @@ Gjenkjenningen avgjør hva translatoren svarer når Zotero spør om den kan lagr
 
 Når både URL-mønster og element er satt, må begge være oppfylt.
 
-### 5.8 Forhåndsvisning
+### 5.9 Forhåndsvisning
 
 Viser resultatet av translatoren på siden du står på. I Edge og Chrome kjøres selve translatorfilen, slik den lastes ned, med Zoteros egen oversettelsesmotor ([zotero/translate](https://github.com/zotero/translate) og [zotero/utilities](https://github.com/zotero/utilities)). Resultatet er derfor det samme som Zotero ville lagret, med to forskjeller: vedlegg lastes ikke ned, og `accessDate` (dato for tilgang) er fjernet, slik Zoteros testkjører også gjør. Forhåndsvisningen oppdateres automatisk når innstillingene endres, når du bytter fane og når siden lastes på nytt.
 
@@ -437,7 +511,7 @@ Med typeregler gjelder forhåndsvisningen typen siden du står på, og merket i 
 
 **Firefox** har ikke sandkassesider for utvidelser, og motoren trenger en slik side for å kjøre translatorkode. Der vises i stedet utvidelsens egen, omtrentlige forhåndsvisning av innstillingene, med merknaden «Omtrentlig». Den bruker forenklede hjelpefunksjoner, viser ikke felt fra EM og kan ikke vise resultatet av den opprinnelige koden i «behold»-modus.
 
-### 5.9 Testcaser
+### 5.10 Testcaser
 
 Testcaser er eksempelsider med forventet resultat. De lagres nederst i translatorfilen (`testCases`) og brukes av Scaffold og av zotero/translators' automatiske tester til å oppdage når et nettsted har endret seg.
 
@@ -485,7 +559,7 @@ Etter en kjøring vises en tabell med antall treff for hver selektor på hver te
 
 Med typeregler viser første rad hvilken regel hver side traff. Etiketter i faktabokser (kilden *Etikett i faktaboks*) vises som `Label: …` og telles som 1 når etiketten har en verdi.
 
-### 5.10 Kode
+### 5.11 Kode
 
 | Innstilling | Beskrivelse | Standardverdi |
 |---|---|---|

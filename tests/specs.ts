@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Sondre Bogen-Straume
 
-import { newFileAttachment, newSpec, uid, type FieldMapping, type Transform, type TranslatorSpec, type ValueSource } from '../src/lib/model';
+import { newCreator, newFileAttachment, newSpec, newTagConfig, uid, type FieldMapping, type Transform, type TranslatorSpec, type ValueSource } from '../src/lib/model';
 
 export const PAGE = 'https://www.example.no/rapporter/veileder-om-autisme';
 export const LIST = 'https://www.example.no/rapporter';
@@ -29,10 +29,10 @@ export function reportSpec(): TranslatorSpec {
     field('place', { kind: 'constant', value: 'Oslo' }),
   ];
   spec.creators = [
-    { id: uid(), creatorType: 'author', selector: 'ul.authors li.author', attribute: '', split: '', nameFormat: 'firstLast', rules: [] },
-    { id: uid(), creatorType: 'editor', selector: 'p.editors span.names', attribute: '', split: ';', nameFormat: 'lastFirst', rules: [] },
+    newCreator({ creatorType: 'author', selector: 'ul.authors li.author', attribute: '', split: '', nameFormat: 'firstLast', rules: [] }),
+    newCreator({ creatorType: 'editor', selector: 'p.editors span.names', attribute: '', split: ';', nameFormat: 'lastFirst', rules: [] }),
   ];
-  spec.tags = { selector: 'ul.tags a', attribute: '', split: '' };
+  spec.tags = newTagConfig({ selector: 'ul.tags a', attribute: '', split: '' });
   spec.attachments = { snapshot: true, files: [newFileAttachment({ selector: 'a.download' })] };
   spec.multiple = { enabled: true, rowSelector: 'ul.results h3 > a' };
   return spec;

@@ -87,7 +87,7 @@ Meldingen er grønn når translatoren ble gjenkjent fullstendig, og oransje når
 | *Personlogikk som ikke ble forstått.* | Personer legges til på en måte som ikke passer med de kjente løkkemønstrene. |
 | *Emneordlogikk som ikke ble forstått.* | Emneord legges til utenfor en `querySelectorAll`-løkke. |
 | *Vedleggslogikk som ikke ble forstått.* | Vedlegg som ikke er øyeblikksbilde eller PDF fra en fast selektor. |
-| *Legger til notater.* | Koden legger til notater, som utvidelsen ikke støtter. |
+| *Legger til notater på en annen måte enn utvidelsen gjør.* | Koden legger til notater i en form utvidelsen ikke kjenner igjen (se [Notater](#notater)). |
 | *Syntaksfeil: …* | Koden kan ikke tolkes som JavaScript. Ingen innstillinger kan gjenkjennes. |
 
 Meldingen kan lukkes med ×. Den vises ikke igjen for prosjektet, men advarslene påvirker ikke noe annet enn standardvalget for lagringsmodus.
@@ -115,7 +115,7 @@ Koden mellom hodet og testcasene beholdes nøyaktig som den var. Bare dette oppd
 - **Hodet:** translator-ID, navn, creator, target, prioritet og `lastUpdated` hentes fra panelet. Øvrige felt i det opprinnelige hodet beholdes uendret (`minVersion`, `maxVersion`, `inRepository`, `browserSupport`, `translatorType`, `configOptions`, `displayOptions` osv.).
 - **Testcasene** hentes fra seksjonen *Testcaser*, der du kan legge til, oppdatere og fjerne tester.
 
-Endringer i feltene, personene, gjenkjenningen o.l. i panelet har **ingen virkning** på koden i denne modusen. I Edge og Chrome kjører forhåndsvisningen og testene den opprinnelige koden med Zoteros motor, så de viser hva filen faktisk gjør. I Firefox bruker forhåndsvisningen innstillingene i panelet (se [Brukerveiledning, 5.8](brukerveiledning.md#58-forhåndsvisning)). En eventuell innbakt innstillingsblokk fjernes fra filen, siden den ikke lenger ville beskrive koden.
+Endringer i feltene, personene, gjenkjenningen o.l. i panelet har **ingen virkning** på koden i denne modusen. I Edge og Chrome kjører forhåndsvisningen og testene den opprinnelige koden med Zoteros motor, så de viser hva filen faktisk gjør. I Firefox bruker forhåndsvisningen innstillingene i panelet (se [Brukerveiledning, 5.8](brukerveiledning.md#59-forhåndsvisning)). En eventuell innbakt innstillingsblokk fjernes fra filen, siden den ikke lenger ville beskrive koden.
 
 Bruk dette når importmeldingen var oransje og du vil beholde logikken som ikke ble gjenkjent. Typiske formål er å legge til eller oppdatere testcaser, endre target eller prioritet, eller oppdatere `lastUpdated`.
 
@@ -182,6 +182,10 @@ Alle tilordninger av typen `item.felt = …` gjenkjennes, uansett hva variabelen
 | `Array.from(doc.querySelectorAll('sel'), el => …).filter(Boolean).join('skilletegn')` | Element på siden, *alle treff* |
 | `getTextWithout(doc, 'sel', 'ignorer')` | Element på siden, tekst med *Ignorer elementer* |
 | `getValueByLabel(doc, 'Etikett')` | Etikett i faktaboks |
+| `getJSONLD(doc, 'author.name')` | JSON-LD |
+| `fillTemplate('mal', { navn: <uttrykk>, … })` | Sett sammen (mal); hver egenskap blir en del, og uttrykkene gjenkjennes som felt |
+| `TABELL[x] \|\| x`, `TABELL[x] \|\| ''` (med `var TABELL = { … }` øverst i filen, bare strengverdier) | Slå opp i tabell (behold verdien / tom) |
+| `formatDate(x, 'nb')`, `formatDate(x, 'en')` | Skriv ut dato |
 | `a \|\| b \|\| c` (der hver del er en kilde uten opprydding) | Kilde med reservekilder |
 | `ZU.trimInternal(x)`, `ZU.trim(x)`, `x.trim()` | (ingen opprydding; teksten trimmes alltid) |
 | `ZU.strToISO(x)`, også `ZU.strToISO(x) \|\| x` | Dato → ISO |
@@ -194,6 +198,8 @@ Alle tilordninger av typen `item.felt = …` gjenkjennes, uansett hva variabelen
 | En lokal variabel, f.eks. `let d = text(…); d = ZU.strToISO(d); item.date = d;` | Følges tilbake til uttrykkene over |
 
 `Zotero.Utilities.navn` gjenkjennes på samme måte som `ZU.navn`. Oppryddinger kan være nestet i hverandre i vilkårlig rekkefølge.
+
+En tilordning inni `if (/mønster/i.test(<verdi>)) { … }` (eller `if (!/mønster/i.test(…))`) gir **Bare når …** med den betingelsen. Mønsteret må ha flagget `i`, og verdien må være en kilde uten opprydding.
 
 Feltnavn oversettes mellom basisfelt og typespesifikke felt i Zoteros skjema: `item.publisher` på en rapport blir `institution`, `item.number` blir `reportNumber` osv. Med typeregler vurderes feltet mot typene blokken gjelder for.
 
@@ -211,9 +217,15 @@ En `push` til `item.creators` gjenkjennes når den står inni en løkke over `do
 
 En indre løkke over `….split(/mønster/)` gir **Del på (regex)**. `el.getAttribute('content')` på løkkevariabelen gir **Les** = `content`. Rollen hentes fra den andre parameteren eller `creatorType`.
 
+Oppryddinger rundt navnet (`name = ZU.trimInternal(name).replace(…)`, eller rundt teksten fra elementet) gir **Opprydding av hvert navn**. En `push` utenfor en slik løkke, med navnet fra en kilde (`let authorName = getValueByLabel(doc, 'Departement')`), eller i en løkke over `<kilde>.split(/mønster/)`, gir **Hentes fra: Én verdi**.
+
 ### Emneord
 
-`item.tags.push(…)` inni en løkke over `doc.querySelectorAll('selektor')` gir **Emneord-elementer**, med attributt og deling på samme måte som for personer.
+`item.tags.push(…)` inni en løkke over `doc.querySelectorAll('selektor')` gir **Emneord-elementer**, med attributt, deling, oppryddinger og *Én verdi* på samme måte som for personer.
+
+### Notater
+
+`item.notes.push({ note: '<h2>Overskrift</h2><p>' + ZU.htmlSpecialChars(v).replace(/\n/g, '<br>') + '</p>' })`, slik utvidelsen lager det, gir et notat med overskriften og kilden til `v`. Andre notater gir advarselen *Legger til notater på en annen måte enn utvidelsen gjør*.
 
 ### Vedlegg
 
@@ -229,7 +241,7 @@ En indre løkke over `….split(/mønster/)` gir **Del på (regex)**. `el.getAtt
 
 ### Migrering fra eldre versjoner
 
-Filer og prosjekter fra utvidelsens versjon 0.1–0.2 (innstillingsformat 1) gjøres automatisk om til det nye formatet når de åpnes. Den gamle *PDF-lenken* blir en vedleggsrad (PDF, bare første treff, fast tittel), og *Emneord-elementer* beholdes med tekst og uten deling. Filen på disk endres ikke før du laster ned en ny versjon.
+Filer og prosjekter fra utvidelsens tidligere versjoner gjøres automatisk om til det nye formatet når de åpnes. Fra 0.3–0.4 (innstillingsformat 2) får personer og emneord *Hentes fra: Alle elementer som passer* og ingen oppryddinger, og listen over notater er tom. Fra 0.1–0.2 (innstillingsformat 1) gjøres i tillegg dette: den gamle *PDF-lenken* blir en vedleggsrad (PDF, bare første treff, fast tittel), og *Emneord-elementer* beholdes med tekst og uten deling. Filen på disk endres ikke før du laster ned en ny versjon.
 
 ## 7. Typiske arbeidsflyter
 

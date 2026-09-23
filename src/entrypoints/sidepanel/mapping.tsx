@@ -7,7 +7,22 @@ import type { Evaluation } from '@/lib/evaluate';
 import { variantsOf } from '@/lib/generator';
 import { t } from '@/lib/i18n';
 import type { PageInfo, PickedElement } from '@/lib/messages';
-import { DEFAULT_VARIANT, uid, type CreatorMapping, type FieldMapping, type NameFormat, type Transform, type TranslatorSpec, type ValueSource } from '@/lib/model';
+import {
+  DEFAULT_VARIANT,
+  emptySelector,
+  newCreator,
+  partName,
+  templateNames,
+  uid,
+  type CreatorMapping,
+  type FieldMapping,
+  type ListFrom,
+  type NameFormat,
+  type Transform,
+  type TranslatorSpec,
+  type ValueChain,
+  type ValueSource,
+} from '@/lib/model';
 import { creatorTypeLabel, fieldLabel, itemTypeLabel, resolveField } from '@/lib/schema';
 import { Alternatives, Field, Section, SelectorInput } from './components';
 import type { PickApi } from './App';
@@ -26,7 +41,23 @@ const TRANSFORMS: { kind: Transform['kind']; label: () => string; make: () => Tr
   { kind: 'titleCase', label: () => t.tTitleCase, make: () => ({ kind: 'titleCase' }) },
   { kind: 'prefix', label: () => t.tPrefix, make: () => ({ kind: 'prefix', value: '' }) },
   { kind: 'suffix', label: () => t.tSuffix, make: () => ({ kind: 'suffix', value: '' }) },
+  { kind: 'map', label: () => t.tMap, make: () => ({ kind: 'map', name: 'Table', entries: [], unmatched: 'keep' }) },
+  { kind: 'formatDate', label: () => t.tFormatDate, make: () => ({ kind: 'formatDate', locale: 'nb' }) },
 ];
+
+/** `a = b` lines ↔ table entries; the first `=` (or a tab) separates value and replacement. */
+function entriesToText(entries: [string, string][]): string {
+  return entries.map(([k, v]) => `${k} = ${v}`).join('\n');
+}
+
+function textToEntries(text: string): [string, string][] {
+  const out: [string, string][] = [];
+  for (const line of text.split('\n')) {
+    const m = /^(.*?)\s*(?:=|\t)\s*(.*)$/.exec(line);
+    if (m && m[1].trim()) out.push([m[1].trim(), m[2].trim()]);
+  }
+  return out;
+}
 
 /** Sensible transforms for a field, added automatically when it is created. */
 function defaultTransforms(field: string): Transform[] {
@@ -74,7 +105,7 @@ export function RulesChips(props: { spec: TranslatorSpec; value: string[]; onCha
 
 // --- Source editor ----------------------------------------------------------------
 
-type SourceUi = 'selector' | 'meta' | 'label' | 'constant' | 'url';
+type SourceUi = 'selector' | 'meta' | 'label' | 'constant' | 'url' | 'template' | 'jsonld';
 
 function sourceUi(s: ValueSource): SourceUi {
   if (s.kind === 'selector') return s.selector.startsWith('meta[') ? 'meta' : 'selector';
@@ -93,6 +124,8 @@ export function SourceEditor(props: {
   matches?: number | null;
   /** Offer "all matches, joined" (fields only). */
   allowAll?: boolean;
+  /** Offer templates (not inside a template part). */
+  allowTemplate?: boolean;
   onRemove?: () => void;
 }) {
   const { source, pickApi } = props;
@@ -111,6 +144,8 @@ export function SourceEditor(props: {
             if (v === 'constant') set({ kind: 'constant', value: '' });
             else if (v === 'url') set({ kind: 'url' });
             else if (v === 'label') set({ kind: 'label', label: '' });
+            else if (v === 'template') set({ kind: 'template', template: '', parts: [] });
+            else if (v === 'jsonld') set({ kind: 'jsonld', path: props.page?.jsonLdPaths?.[0]?.path ?? '' });
             // A meta source is a `meta[...]` selector; start with the first tag on the page
             else if (v === 'meta') set({ kind: 'selector', selector: props.page?.meta[0]?.selector ?? 'meta[name=""]', attribute: 'content' });
             else set({ kind: 'selector', selector: '', attribute: '' });
@@ -119,8 +154,10 @@ export function SourceEditor(props: {
           <option value="selector">{t.sourceSelector}</option>
           <option value="meta">{t.sourceMeta}</option>
           <option value="label">{t.sourceLabel}</option>
+          <option value="jsonld">{t.sourceJsonLd}</option>
           <option value="constant">{t.sourceConstant}</option>
           <option value="url">{t.sourceUrl}</option>
+          {(props.allowTemplate || source.kind === 'template') && <option value="template">{t.sourceTemplate}</option>}
         </select>
         {props.onRemove && (
           <button type="button" class="icon" title={t.remove} onClick={props.onRemove}>×</button>
@@ -205,7 +242,101 @@ export function SourceEditor(props: {
       {source.kind === 'constant' && (
         <input value={source.value} placeholder={t.value} onInput={(e) => set({ kind: 'constant', value: (e.target as HTMLInputElement).value })} />
       )}
+
+      {source.kind === 'jsonld' && (
+        <>
+          <input
+            class="mono"
+            list={`${props.pickKey}-jsonld`}
+            value={source.path}
+            placeholder={t.jsonLdPath}
+            onInput={(e) => set({ kind: 'jsonld', path: (e.target as HTMLInputElement).value.trim() })}
+          />
+          <datalist id={`${props.pickKey}-jsonld`}>
+            {props.page?.jsonLdPaths?.map((x) => <option value={x.path}>{x.value}</option>)}
+          </datalist>
+          {props.page && !props.page.jsonLdPaths?.length && <span class="hint">{t.noJsonLd}</span>}
+        </>
+      )}
+
+      {source.kind === 'template' && <TemplateEditor {...props} source={source} />}
     </div>
+  );
+}
+
+/** Template text and one editor per `{part}`; parts are added as they appear in the text. */
+function TemplateEditor(props: Parameters<typeof SourceEditor>[0] & { source: Extract<ValueSource, { kind: 'template' }> }) {
+  const { source } = props;
+  const names = templateNames(source.template);
+  const setTemplate = (template: string) => {
+    const parts = [...source.parts];
+    for (const name of templateNames(template)) {
+      if (!parts.some((p) => p.name === name)) parts.push({ name: partName(name), source: emptySelector(), fallbacks: [], transforms: [] });
+    }
+    props.onChange({ ...source, template, parts });
+  };
+  return (
+    <div class="template">
+      <input class="mono" value={source.template} placeholder={t.templatePlaceholder} onInput={(e) => setTemplate((e.target as HTMLInputElement).value)} />
+      <span class="hint">{t.templateHint}</span>
+      {source.parts.map((part, i) => (
+        <div class="template-part">
+          <div class="mapping-head">
+            <span class="mono">{`{${part.name}}`}</span>
+            {!names.includes(part.name) && <span class="hint">{t.partUnused}</span>}
+            <span class="spacer" />
+            <button type="button" class="icon" title={t.remove} onClick={() => props.onChange({ ...source, parts: source.parts.filter((_, j) => j !== i) })}>×</button>
+          </div>
+          <ChainEditor
+            chain={part}
+            onChange={(c) => props.onChange({ ...source, parts: source.parts.map((x, j) => (j === i ? { ...x, ...c } : x)) })}
+            pickKey={`${props.pickKey}:${part.name}`}
+            page={props.page}
+            tabId={props.tabId}
+            pickApi={props.pickApi}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A source, its fallbacks ("if empty, use …") and clean-up. */
+export function ChainEditor(props: {
+  chain: ValueChain;
+  onChange: (c: ValueChain) => void;
+  pickKey: string;
+  field?: string;
+  page: PageInfo | null;
+  tabId?: number;
+  pickApi: PickApi;
+  matches?: number | null;
+  allowAll?: boolean;
+  allowTemplate?: boolean;
+}) {
+  const { chain } = props;
+  const set = (patch: Partial<ValueChain>) => props.onChange({ ...chain, ...patch });
+  const common = { field: props.field, page: props.page, tabId: props.tabId, pickApi: props.pickApi, allowTemplate: props.allowTemplate };
+  return (
+    <>
+      <SourceEditor {...common} source={chain.source} onChange={(source) => set({ source })} pickKey={props.pickKey} matches={props.matches} allowAll={props.allowAll} />
+      {chain.fallbacks.map((fb, i) => (
+        <div class="fallback">
+          <span class="hint">{t.fallback}:</span>
+          <SourceEditor
+            {...common}
+            source={fb}
+            onChange={(src) => set({ fallbacks: chain.fallbacks.map((x, j) => (j === i ? src : x)) })}
+            onRemove={() => set({ fallbacks: chain.fallbacks.filter((_, j) => j !== i) })}
+            pickKey={`${props.pickKey}:fb${i}`}
+          />
+        </div>
+      ))}
+      <button type="button" class="link-button" onClick={() => set({ fallbacks: [...chain.fallbacks, emptySelector()] })}>
+        {t.addFallback}
+      </button>
+      <Transforms transforms={chain.transforms} onChange={(transforms) => set({ transforms })} />
+    </>
   );
 }
 
@@ -298,9 +429,9 @@ function FieldRow(props: {
       {!valid && <p class="hint bad">{t.unknownFieldForType}</p>}
       {valid && invalid.length > 0 && <p class="hint">{t.notValidFor(invalid.map(itemTypeLabel).join(', '))}</p>}
 
-      <SourceEditor
-        source={m.source}
-        onChange={(src) => edit((f) => { f.source = src; })}
+      <ChainEditor
+        chain={m}
+        onChange={(c) => edit((f) => { f.source = c.source; f.fallbacks = c.fallbacks; f.transforms = c.transforms; })}
         pickKey={m.id}
         field={m.field}
         page={props.page}
@@ -308,32 +439,48 @@ function FieldRow(props: {
         pickApi={props.pickApi}
         matches={result?.matches}
         allowAll
+        allowTemplate
       />
 
-      {m.fallbacks.map((fb, i) => (
-        <div class="fallback">
-          <span class="hint">{t.fallback}:</span>
+      <label class="check small">
+        <input
+          type="checkbox"
+          checked={!!m.condition}
+          onChange={(e) =>
+            edit((f) => {
+              if ((e.target as HTMLInputElement).checked) f.condition = { source: emptySelector(), pattern: '', negate: false };
+              else delete f.condition;
+            })
+          }
+        />
+        {t.onlyWhen}
+      </label>
+      {m.condition && (
+        <div class="condition">
           <SourceEditor
-            source={fb}
-            onChange={(src) => edit((f) => { f.fallbacks[i] = src; })}
-            onRemove={() => edit((f) => { f.fallbacks.splice(i, 1); })}
-            pickKey={`${m.id}:fb${i}`}
-            field={m.field}
+            source={m.condition.source}
+            onChange={(src) => edit((f) => { if (f.condition) f.condition.source = src; })}
+            pickKey={`${m.id}:if`}
             page={props.page}
             tabId={props.tabId}
             pickApi={props.pickApi}
           />
+          <div class="row">
+            <select value={m.condition.negate ? 'not' : 'is'} onChange={(e) => edit((f) => { if (f.condition) f.condition.negate = (e.target as HTMLSelectElement).value === 'not'; })}>
+              <option value="is">{t.condMatches}</option>
+              <option value="not">{t.condNotMatches}</option>
+            </select>
+            <input class="mono" placeholder={t.pattern} value={m.condition.pattern} onInput={(e) => edit((f) => { if (f.condition) f.condition.pattern = (e.target as HTMLInputElement).value; })} />
+          </div>
         </div>
-      ))}
-      <button type="button" class="link-button" onClick={() => edit((f) => { f.fallbacks.push({ kind: 'selector', selector: '', attribute: '' }); })}>
-        {t.addFallback}
-      </button>
+      )}
 
-      <Transforms transforms={m.transforms} onChange={(ts) => edit((f) => { f.transforms = ts; })} />
       <RulesChips spec={spec} value={m.rules} onChange={(r) => edit((f) => { f.rules = r; })} />
 
       {result?.inactive ? (
         <div class="value empty">{t.inactiveHere}</div>
+      ) : result?.skipped ? (
+        <div class="value empty">{t.conditionNotMet}</div>
       ) : (
         <div class={`value ${result?.value ? '' : 'empty'}`}>
           {result?.error ? <span class="bad">{result.error}</span> : result?.value || t.empty}
@@ -343,7 +490,7 @@ function FieldRow(props: {
   );
 }
 
-function Transforms(props: { transforms: Transform[]; onChange: (t: Transform[]) => void }) {
+export function Transforms(props: { transforms: Transform[]; onChange: (t: Transform[]) => void; label?: string }) {
   const set = (i: number, patch: Partial<Transform>) => {
     const next = props.transforms.map((x, j) => (j === i ? ({ ...x, ...patch } as Transform) : x));
     props.onChange(next);
@@ -351,7 +498,7 @@ function Transforms(props: { transforms: Transform[]; onChange: (t: Transform[])
   return (
     <div class="transforms">
       {props.transforms.map((tr, i) => (
-        <div class="transform">
+        <div class={`transform ${tr.kind === 'map' ? 'wide' : ''}`}>
           <span class="chip">{TRANSFORMS.find((x) => x.kind === tr.kind)?.label()}</span>
           {(tr.kind === 'regex' || tr.kind === 'replace') && (
             <input class="mono" placeholder={t.pattern} value={tr.pattern} onInput={(e) => set(i, { pattern: (e.target as HTMLInputElement).value })} />
@@ -362,7 +509,34 @@ function Transforms(props: { transforms: Transform[]; onChange: (t: Transform[])
           {(tr.kind === 'prefix' || tr.kind === 'suffix') && (
             <input placeholder={t.text} value={tr.value} onInput={(e) => set(i, { value: (e.target as HTMLInputElement).value } as any)} />
           )}
+          {tr.kind === 'formatDate' && (
+            <select value={tr.locale} onChange={(e) => set(i, { locale: (e.target as HTMLSelectElement).value } as any)}>
+              <option value="nb">{t.localeNb}</option>
+              <option value="en">{t.localeEn}</option>
+            </select>
+          )}
           <button type="button" class="icon" title={t.remove} onClick={() => props.onChange(props.transforms.filter((_, j) => j !== i))}>×</button>
+          {tr.kind === 'map' && (
+            <div class="table-editor">
+              <div class="row">
+                <input class="mono" title={t.tableName} placeholder={t.tableName} value={tr.name} onInput={(e) => set(i, { name: (e.target as HTMLInputElement).value } as any)} />
+                <select value={tr.unmatched} onChange={(e) => set(i, { unmatched: (e.target as HTMLSelectElement).value } as any)}>
+                  <option value="keep">{t.unmatchedKeep}</option>
+                  <option value="empty">{t.unmatchedEmpty}</option>
+                </select>
+              </div>
+              {/* Parsed when the text area loses focus, so typing is not interrupted */}
+              <textarea
+                key={`${i}:${tr.name}`}
+                class="mono"
+                rows={Math.min(8, Math.max(3, tr.entries.length + 1))}
+                placeholder={t.tableEntries}
+                title={t.tableEntries}
+                defaultValue={entriesToText(tr.entries)}
+                onChange={(e) => set(i, { entries: textToEntries((e.target as HTMLTextAreaElement).value) } as any)}
+              />
+            </div>
+          )}
         </div>
       ))}
       <select
@@ -375,7 +549,7 @@ function Transforms(props: { transforms: Transform[]; onChange: (t: Transform[])
           if (def) props.onChange([...props.transforms, def.make()]);
         }}
       >
-        <option value="">{t.addTransform}</option>
+        <option value="">{props.label ?? t.addTransform}</option>
         {TRANSFORMS.map((x) => <option value={x.kind}>{x.label()}</option>)}
       </select>
     </div>
@@ -386,10 +560,23 @@ function Transforms(props: { transforms: Transform[]; onChange: (t: Transform[])
 
 const CREATOR_ATTRIBUTES = ['', 'content', 'title', 'alt', 'aria-label'];
 
+/** "From": every matching element, or one value (label, meta tag, template …). */
+export function ListFromSelect(props: { value: ListFrom; onChange: (v: ListFrom) => void }) {
+  return (
+    <Field label={t.listFrom}>
+      <select value={props.value} onChange={(e) => props.onChange((e.target as HTMLSelectElement).value as ListFrom)}>
+        <option value="elements">{t.fromElements}</option>
+        <option value="value">{t.fromValue}</option>
+      </select>
+    </Field>
+  );
+}
+
 export function CreatorsSection(props: {
   spec: TranslatorSpec;
   updateSpec: UpdateSpec;
   evaluation: Evaluation | null;
+  page: PageInfo | null;
   tabId?: number;
   pickApi: PickApi;
   creatorTypes: string[];
@@ -402,13 +589,12 @@ export function CreatorsSection(props: {
     });
 
   const add = () => {
-    const id = uid();
-    const creatorType = props.creatorTypes.includes('author') ? 'author' : props.creatorTypes[0];
+    const creator = newCreator({ creatorType: props.creatorTypes.includes('author') ? 'author' : props.creatorTypes[0] });
     updateSpec((s) => {
-      s.creators.push({ id, creatorType, selector: '', attribute: '', split: '', nameFormat: 'firstLast', rules: [] });
+      s.creators.push(creator);
     });
-    pickApi.start(id, 'similar', (p) =>
-      edit(id, (c) => {
+    pickApi.start(creator.id, 'similar', (p) =>
+      edit(creator.id, (c) => {
         c.selector = p.candidates[0].selector;
         if (p.tag === 'meta') c.attribute = 'content';
       }),
@@ -427,27 +613,42 @@ export function CreatorsSection(props: {
             <span class="spacer" />
             <button type="button" class="icon" title={t.remove} onClick={() => updateSpec((s) => { s.creators.splice(i, 1); })}>×</button>
           </div>
-          <div class="row">
-            <SelectorInput
-              value={c.selector}
+          <ListFromSelect value={c.from} onChange={(v) => edit(c.id, (x) => { x.from = v; })} />
+          {c.from === 'value' ? (
+            <SourceEditor
+              source={c.value}
+              onChange={(src) => edit(c.id, (x) => { x.value = src; })}
+              pickKey={c.id}
+              page={props.page}
               tabId={props.tabId}
-              count={props.evaluation?.creatorMatches[c.id]}
-              picking={pickApi.picking === c.id}
-              onInput={(v) => edit(c.id, (x) => { x.selector = v; })}
-              onPick={() =>
-                pickApi.start(c.id, 'similar', (p) =>
-                  edit(c.id, (x) => {
-                    x.selector = p.candidates[0].selector;
-                    if (p.tag === 'meta') x.attribute = 'content';
-                  }),
-                )
-              }
+              pickApi={pickApi}
+              allowTemplate
             />
-            <select class="attr" title={t.readAttr} value={c.attribute} onChange={(e) => edit(c.id, (x) => { x.attribute = (e.target as HTMLSelectElement).value; })}>
-              {[...new Set([...CREATOR_ATTRIBUTES, c.attribute])].map((a) => <option value={a}>{a || t.attrText}</option>)}
-            </select>
-          </div>
-          <Alternatives candidates={pickApi.lastPick[c.id]?.candidates} current={c.selector} tabId={props.tabId} onChoose={(sel) => edit(c.id, (x) => { x.selector = sel; })} />
+          ) : (
+            <>
+              <div class="row">
+                <SelectorInput
+                  value={c.selector}
+                  tabId={props.tabId}
+                  count={props.evaluation?.creatorMatches[c.id]}
+                  picking={pickApi.picking === c.id}
+                  onInput={(v) => edit(c.id, (x) => { x.selector = v; })}
+                  onPick={() =>
+                    pickApi.start(c.id, 'similar', (p) =>
+                      edit(c.id, (x) => {
+                        x.selector = p.candidates[0].selector;
+                        if (p.tag === 'meta') x.attribute = 'content';
+                      }),
+                    )
+                  }
+                />
+                <select class="attr" title={t.readAttr} value={c.attribute} onChange={(e) => edit(c.id, (x) => { x.attribute = (e.target as HTMLSelectElement).value; })}>
+                  {[...new Set([...CREATOR_ATTRIBUTES, c.attribute])].map((a) => <option value={a}>{a || t.attrText}</option>)}
+                </select>
+              </div>
+              <Alternatives candidates={pickApi.lastPick[c.id]?.candidates} current={c.selector} tabId={props.tabId} onChoose={(sel) => edit(c.id, (x) => { x.selector = sel; })} />
+            </>
+          )}
           <div class="row">
             <Field label={t.nameFormat}>
               <select value={c.nameFormat} onChange={(e) => edit(c.id, (x) => { x.nameFormat = (e.target as HTMLSelectElement).value as NameFormat; })}>
@@ -460,6 +661,7 @@ export function CreatorsSection(props: {
               <input class="mono" placeholder=",|;|\band\b" value={c.split} onInput={(e) => edit(c.id, (x) => { x.split = (e.target as HTMLInputElement).value; })} />
             </Field>
           </div>
+          <Transforms transforms={c.transforms} onChange={(ts) => edit(c.id, (x) => { x.transforms = ts; })} label={t.eachCleanup} />
           <RulesChips spec={spec} value={c.rules} onChange={(r) => edit(c.id, (x) => { x.rules = r; })} />
           <div class="value">
             {names

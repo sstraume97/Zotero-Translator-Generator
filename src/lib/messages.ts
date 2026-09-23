@@ -5,7 +5,7 @@
 
 import type { Evaluation } from './evaluate';
 import type { TranslatorSpec } from './model';
-import type { MetaTag, SelectorCandidate } from './selector';
+import type { JsonLdValue, MetaTag, SelectorCandidate } from './selector';
 
 /** `single` = one element (fields), `similar` = a set of elements (authors, tags, result links). */
 export type PickMode = 'single' | 'similar';
@@ -37,6 +37,8 @@ export interface PageInfo {
   meta: MetaTag[];
   emFriendly: boolean;
   jsonLd: boolean;
+  /** Values in the page's JSON-LD, for the JSON-LD source. */
+  jsonLdPaths: JsonLdValue[];
 }
 
 export type EvaluateResponse = Evaluation | { error: string };

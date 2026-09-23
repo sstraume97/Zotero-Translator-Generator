@@ -91,7 +91,7 @@ Feltet finnes ikke for den valgte elementtypen, typisk etter at elementtypen er 
 
 ### Forhåndsvisningen er riktig, men Zotero lagrer noe annet
 
-- I Firefox bruker forhåndsvisningen forenklede utgaver av Zoteros hjelpefunksjoner (se [Brukerveiledning](brukerveiledning.md#58-forhåndsvisning)). Kjør translatoren i Edge, Chrome eller Scaffold for å se det eksakte resultatet.
+- I Firefox bruker forhåndsvisningen forenklede utgaver av Zoteros hjelpefunksjoner (se [Brukerveiledning](brukerveiledning.md#59-forhåndsvisning)). Kjør translatoren i Edge, Chrome eller Scaffold for å se det eksakte resultatet.
 - Siden er annerledes når Zotero lagrer den. Forhåndsvisningen bruker siden slik den ser ut i fanen; *Kjør alle tester* henter den på nytt uten JavaScript. Gir testen et annet resultat enn forhåndsvisningen, bygger nettstedet innholdet med JavaScript; slå på *Vent på skript* for testen.
 - En annen translator kan ha vunnet. Kontroller at target passer (✓ under *Target*), og at prioriteten er lavere (et lavere tall) enn konkurrerende translatorer. Zotero Connector-ikonet viser hvilken translator som brukes når du holder musen over det.
 - Filen er ikke lastet inn. Kontroller at den ligger i `translators`-mappen, og start Zotero på nytt.

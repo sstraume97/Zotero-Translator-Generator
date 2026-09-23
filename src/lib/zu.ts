@@ -99,6 +99,12 @@ export function cleanISSN(s: string): string | false {
   return m ? `${m[1]}-${m[2].toUpperCase()}` : false;
 }
 
+/** Like Zotero.Utilities.htmlSpecialChars (without Zotero's internal <ZOTERO…/> tags). */
+export function htmlSpecialChars(s: string): string {
+  if (!s) return '';
+  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&apos;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 const SMALL_WORDS = /^(a|an|and|as|at|but|by|for|in|nor|of|on|or|the|to|up|via)$/;
 
 export function capitalizeTitle(s: string): string {

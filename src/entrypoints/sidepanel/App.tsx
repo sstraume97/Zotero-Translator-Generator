@@ -12,7 +12,7 @@ import { creatorTypesFor, fieldsFor, itemTypeLabel } from '@/lib/schema';
 import { buildGeneratedFile, buildPreservedFile, parseTranslatorFile } from '@/lib/translatorFile';
 import { Section, Field, SelectorInput, Alternatives } from './components';
 import { allFieldsFor, CreatorsSection, FieldsSection } from './mapping';
-import { AttachmentsSection, TagsSection } from './files';
+import { AttachmentsSection, NotesSection, TagsSection } from './files';
 import { ItemTypeControls } from './rules';
 import { OpenDialog } from './OpenDialog';
 import { activeTab, cancelPick, ensureContent, evaluateSpec, pageHtml, pageInfo, pick } from './tab';
@@ -271,9 +271,10 @@ export function App() {
       </Section>
 
       <FieldsSection spec={spec} allFields={allFields} updateSpec={updateSpec} evaluation={evaluation} page={page} tabId={tab?.id} pickApi={pickApi} />
-      <CreatorsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} tabId={tab?.id} pickApi={pickApi} creatorTypes={creatorTypes} />
+      <CreatorsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} page={page} tabId={tab?.id} pickApi={pickApi} creatorTypes={creatorTypes} />
 
-      <TagsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} tabId={tab?.id} pickApi={pickApi} />
+      <TagsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} page={page} tabId={tab?.id} pickApi={pickApi} />
+      <NotesSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} page={page} tabId={tab?.id} pickApi={pickApi} />
       <AttachmentsSection spec={spec} updateSpec={updateSpec} evaluation={evaluation} tabId={tab?.id} pickApi={pickApi} />
 
       <DetectSection spec={spec} tab={tab} evaluation={evaluation} updateSpec={updateSpec} pickApi={pickApi} />

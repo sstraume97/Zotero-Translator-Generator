@@ -6,6 +6,33 @@ Formatet følger [Keep a Changelog](https://keepachangelog.com/no/1.1.0/), og ve
 
 ## [Ikke utgitt]
 
+## [0.5.0] – 2026-09-23
+
+Uttrykkskraft: det som skulle til for å gjenskape translatorene for Regjeringen.no, Stortinget og Lovdata fullt ut.
+
+### Lagt til
+
+- **Maler:** kilden *Sett sammen (mal)* setter sammen flere verdier, f.eks. «Lov {dato} [nr. {nr}] {tittel}». Hver del har egen kilde, reservekilder og oppryddinger; tekst i `[ … ]` utelates når en verdi i den er tom.
+- **Slå opp i tabell:** en opprydding som bytter ut koder med navn (`hr` → «Norges Høyesterett»). Tabellen blir en konstant øverst i koden.
+- **Skriv ut dato:** «2005-05-20» → «20. mai 2005» eller «May 20, 2005».
+- **JSON-LD (schema.org)** som kilde, med forslag til stier fra siden.
+- **Bare når …:** et felt settes bare når en verdi på siden passer (eller ikke passer) med et mønster.
+- **Personer og emneord fra én verdi** (etikett, metatagg, mal, JSON-LD …) og **opprydding av hvert navn eller emneord**, f.eks. for å fjerne «Dommer» foran navnet.
+- **Notater**, med overskrift og linjeskift.
+- Selektorsjekken teller også treff i maldeler, betingelser, JSON-LD, personer fra én verdi og notater.
+- Eksemplene bruker de nye funksjonene: full lovtittel, domstol fra tabell, dommere, emneord og henvisninger for Lovdata; betinget kort tittel og utvalget som forfatter for Regjeringen.no; sesjon for Stortinget. Lovdata-eksempelet er kontrollert mot lovdata.no.
+- Testsiden `lovdata-dom.html` (HR-2021-2580-A) og testene i `tests/features.test.ts`.
+
+### Endret
+
+- Innstillingsformatet er versjon 3. Prosjekter og filer fra tidligere versjoner migreres automatisk.
+- Importøren kjenner igjen tabeller, maler, JSON-LD, datoformatering, betingelser, personer og emneord fra én verdi, oppryddinger av navn og notater.
+
+### Rettet
+
+- `detectWeb` får `_doc`/`_url` for parametre som ikke brukes (f.eks. uten betingelser for gjenkjenning), slik zotero/translators' lint krever.
+- Et felt eller en maldel der elementet ikke er valgt ennå, ga `text(doc, '')` i koden, som feiler i Zotero. Nå utelates feltet, og en tom maldel gir tom verdi.
+
 ## [0.4.0] – 2026-09-23
 
 Forhåndsvisning og testing med Zoteros egen motor.
@@ -81,7 +108,8 @@ Første versjon.
 - Åpning av eksisterende translatorer fra fil, fra Zotero på maskinen og fra zotero/translators på GitHub, med innbakte innstillinger og modusen «behold den opprinnelige koden».
 - Lagring av prosjekter i utvidelsen.
 
-[Ikke utgitt]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.4.0...HEAD
+[Ikke utgitt]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.1.0...v0.2.0

@@ -4,9 +4,9 @@
 // The robustness check: how many elements each selector in the spec matches on each
 // test page. A selector that only works on the page it was picked on shows up as 0.
 
-import { pageVariant, valueByLabel } from './evaluate';
+import { pageVariant, valueByLabel, valueFromJsonLd } from './evaluate';
 import { appliesTo } from './generator';
-import { DEFAULT_VARIANT, type TranslatorSpec, type ValueSource } from './model';
+import { DEFAULT_VARIANT, type TranslatorSpec, type ValueChain, type ValueSource } from './model';
 
 export interface SelectorUse {
   /** What the selector is for, e.g. `title`, `author`, `→ NOU` (a type rule), `attachments (pdf)` */
@@ -18,16 +18,27 @@ export interface SelectorUse {
   /** Only used on pages of these type rules (ids); empty = all pages */
   rules: string[];
   labelSource?: string;
+  jsonldPath?: string;
 }
 
+/** The selectors a source reads, including the parts of a template. */
 function sourceUses(source: ValueSource, label: string, rules: string[]): SelectorUse[] {
-  if (source.kind === 'selector' && source.selector) {
-    return [{ label, selector: source.selector, expect: source.all ? 'many' : 'one', rules }];
+  switch (source.kind) {
+    case 'selector':
+      return source.selector ? [{ label, selector: source.selector, expect: source.all ? 'many' : 'one', rules }] : [];
+    case 'label':
+      return source.label ? [{ label, selector: `Label: ${source.label}`, expect: 'one', rules, labelSource: source.label }] : [];
+    case 'jsonld':
+      return source.path ? [{ label, selector: `JSON-LD: ${source.path}`, expect: 'one', rules, jsonldPath: source.path }] : [];
+    case 'template':
+      return source.parts.flatMap((p) => chainUses(p, `${label} {${p.name}}`, rules));
+    default:
+      return [];
   }
-  if (source.kind === 'label' && source.label) {
-    return [{ label, selector: `Label: ${source.label}`, expect: 'one', rules, labelSource: source.label }];
-  }
-  return [];
+}
+
+function chainUses(c: ValueChain, label: string, rules: string[]): SelectorUse[] {
+  return [c.source, ...c.fallbacks].flatMap((source, i) => sourceUses(source, i ? `${label} (${i + 1})` : label, rules));
 }
 
 /** Every selector the spec uses, in the order of the panel's sections. */
@@ -43,15 +54,16 @@ export function selectorUses(spec: TranslatorSpec): SelectorUse[] {
     uses.push({ label: 'getSearchResults', selector: spec.multiple.rowSelector, expect: 'many', rules: [] });
   }
   for (const m of spec.fields) {
-    const rules = m.rules;
-    for (const [i, source] of [m.source, ...m.fallbacks].entries()) {
-      uses.push(...sourceUses(source, i ? `${m.field} (${i + 1})` : m.field, rules));
-    }
+    uses.push(...chainUses(m, m.field, m.rules));
+    if (m.condition) uses.push(...sourceUses(m.condition.source, `${m.field} (?)`, m.rules));
   }
   for (const c of spec.creators) {
-    if (c.selector) uses.push({ label: c.creatorType, selector: c.selector, expect: 'many', rules: c.rules });
+    if (c.from === 'value') uses.push(...sourceUses(c.value, c.creatorType, c.rules));
+    else if (c.selector) uses.push({ label: c.creatorType, selector: c.selector, expect: 'many', rules: c.rules });
   }
-  if (spec.tags.selector) uses.push({ label: 'tags', selector: spec.tags.selector, expect: 'many', rules: [] });
+  if (spec.tags.from === 'value') uses.push(...sourceUses(spec.tags.value, 'tags', []));
+  else if (spec.tags.selector) uses.push({ label: 'tags', selector: spec.tags.selector, expect: 'many', rules: [] });
+  for (const n of spec.notes) uses.push(...chainUses(n, 'notes', n.rules));
   for (const f of spec.attachments.files) {
     if (f.selector) uses.push({ label: `attachments (${f.kind})`, selector: f.selector, expect: f.all ? 'many' : 'one', rules: f.rules });
   }
@@ -61,6 +73,7 @@ export function selectorUses(spec: TranslatorSpec): SelectorUse[] {
 /** Matches for one use on a page; null when the selector is invalid. */
 export function countMatches(doc: Document, use: SelectorUse): number | null {
   if (use.labelSource !== undefined) return valueByLabel(doc, use.labelSource) ? 1 : 0;
+  if (use.jsonldPath !== undefined) return valueFromJsonLd(doc, use.jsonldPath) ? 1 : 0;
   try {
     return doc.querySelectorAll(use.selector).length;
   } catch {

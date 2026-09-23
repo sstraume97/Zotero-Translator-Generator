@@ -18,15 +18,20 @@ import {
   FILE_KINDS,
   escapeRegex,
   migrateSpec,
+  newCreator,
   newFileAttachment,
   newSpec,
+  newTagConfig,
   uid,
   type CreatorMapping,
+  type FieldCondition,
   type FieldMapping,
   type FileAttachment,
   type FileKind,
   type NameFormat,
   type RuleCondition,
+  type TagConfig,
+  type TemplatePart,
   type Transform,
   type TranslatorSpec,
   type ValueSource,
@@ -143,6 +148,34 @@ function elementAttribute(n: Node, el: string): string | null {
 
 type Vars = Map<string, Node>;
 
+/** Structural equality of two expressions (positions and raw text ignored). */
+function sameNode(a: Node, b: Node): boolean {
+  const skip = new Set(['start', 'end', 'loc', 'range', 'raw']);
+  const norm = (n: Node): unknown =>
+    Array.isArray(n) ? n.map(norm) : n && typeof n === 'object' ? Object.fromEntries(Object.entries(n).filter(([k]) => !skip.has(k)).map(([k, v]) => [k, norm(v)])) : n;
+  return JSON.stringify(norm(unwrapChain(a))) === JSON.stringify(norm(unwrapChain(b)));
+}
+
+/** Top-level lookup tables (`var COURTS = { hr: '…' }`) of the file being analysed. */
+let tables = new Map<string, [string, string][]>();
+
+/** `{ hr: 'Norges Høyesterett', 'x-y': '…' }` with only string values → entries; otherwise null. */
+function tableEntries(obj: Node): [string, string][] | null {
+  if (obj?.type !== 'ObjectExpression') return null;
+  const entries: [string, string][] = [];
+  for (const p of obj.properties) {
+    if (p.type !== 'Property' || p.computed) return null;
+    const key = p.key.type === 'Identifier' ? p.key.name : p.key.type === 'Literal' ? String(p.key.value) : null;
+    const value = str(p.value);
+    if (key === null || value === null) return null;
+    entries.push([key, value]);
+  }
+  return entries;
+}
+
+/** Marks the value a name or tag transform starts from (see parseListPush). */
+const BASE = '\u0000base';
+
 interface Parsed {
   source: ValueSource;
   fallbacks: ValueSource[];
@@ -151,11 +184,15 @@ interface Parsed {
 
 const plain = (source: ValueSource): Parsed => ({ source, fallbacks: [], transforms: [] });
 
-/** Recognises the value expressions generator.ts emits (and common hand-written equivalents). */
-export function parseValue(node: Node, vars: Vars, depth = 0): Parsed | null {
+/**
+ * Recognises the value expressions generator.ts emits (and common hand-written equivalents).
+ * `base` marks the expression a name or tag is cleaned up from; it parses as a constant BASE.
+ */
+export function parseValue(node: Node, vars: Vars, depth = 0, base?: (n: Node) => boolean): Parsed | null {
   if (!node || depth > 16) return null;
   node = unwrapChain(node);
-  const recurse = (n: Node) => parseValue(n, vars, depth + 1);
+  if (base?.(node) && !(isIdent(node) && vars.has(node.name))) return plain({ kind: 'constant', value: BASE });
+  const recurse = (n: Node) => parseValue(n, vars, depth + 1, base);
   const withT = (inner: Parsed | null, t: Transform): Parsed | null => (inner ? { ...inner, transforms: [...inner.transforms, t] } : null);
 
   switch (node.type) {
@@ -175,6 +212,13 @@ export function parseValue(node: Node, vars: Vars, depth = 0): Parsed | null {
       return null;
     case 'LogicalExpression': {
       if (node.operator !== '||') return null;
+      // Table lookup: `TABLE[x] || x` (keep) / `TABLE[x] || ''` (empty)
+      const l = node.left;
+      if (l.type === 'MemberExpression' && l.computed && isIdent(l.object) && tables.has(l.object.name)) {
+        const unmatched = str(node.right) === '' ? 'empty' : sameNode(node.right, l.property) ? 'keep' : null;
+        if (!unmatched) return null;
+        return withT(recurse(l.property), { kind: 'map', name: l.object.name, entries: tables.get(l.object.name)!, unmatched });
+      }
       // `x || ''`, `ZU.strToISO(d) || d`, `(...)?.href || ''`
       if (str(node.right) === '' || zuCall(node.left) === 'strToISO') return recurse(node.left);
       // Fallback chain `a || b || c`
@@ -260,6 +304,30 @@ export function parseValue(node: Node, vars: Vars, depth = 0): Parsed | null {
         const label = str(node.arguments[1]);
         return label !== null ? plain({ kind: 'label', label }) : null;
       }
+      // getJSONLD(doc, 'author.name')
+      if (isIdent(node.callee, 'getJSONLD')) {
+        const path = str(node.arguments[1]);
+        return path !== null ? plain({ kind: 'jsonld', path }) : null;
+      }
+      // formatDate(x, 'nb')
+      if (isIdent(node.callee, 'formatDate')) {
+        const locale = str(node.arguments[1]);
+        return locale === 'nb' || locale === 'en' ? withT(recurse(node.arguments[0]), { kind: 'formatDate', locale }) : null;
+      }
+      // fillTemplate('Lov {dato} …', { dato: …, … })
+      if (isIdent(node.callee, 'fillTemplate')) {
+        const template = str(node.arguments[0]);
+        const obj = node.arguments[1];
+        if (template === null || obj?.type !== 'ObjectExpression') return null;
+        const parts: TemplatePart[] = [];
+        for (const p of obj.properties) {
+          const name = p.key?.type === 'Identifier' ? p.key.name : p.key?.type === 'Literal' ? String(p.key.value) : null;
+          const value = p.type === 'Property' && !p.computed ? parseValue(p.value, vars, depth + 1) : null;
+          if (name === null || !value) return null;
+          parts.push({ name, ...value });
+        }
+        return plain({ kind: 'template', template, parts });
+      }
       const m = methodCall(node);
       if (m === 'trim') return recurse(node.callee.object);
       if (m === 'replace') {
@@ -294,7 +362,8 @@ function isItemObject(n: Node, itemNames: Set<string>): boolean {
 }
 
 const IGNORED_ITEM_PROPS = new Set(['complete', 'creators', 'tags', 'notes', 'attachments', 'seeAlso', 'itemType', 'itemID']);
-const KNOWN_FUNCTIONS = ['detectWeb', 'doWeb', 'getSearchResults', 'scrape', 'getVariant', 'getValueByLabel', 'getTextWithout'];
+const HELPERS = ['getVariant', 'getValueByLabel', 'getTextWithout', 'fillTemplate', 'formatDate', 'getJSONLD'];
+const KNOWN_FUNCTIONS = ['detectWeb', 'doWeb', 'getSearchResults', 'scrape', ...HELPERS];
 
 interface Rules {
   /** variant key → rule id */
@@ -325,13 +394,19 @@ function analyzeCode(code: string, spec: TranslatorSpec, warnings: string[]): bo
   const extra = [...functions.keys()].filter((n) => !KNOWN_FUNCTIONS.includes(n));
   if (extra.length) unknown(`extraFunctions:${extra.join(', ')}`);
 
-  // --- type rules: `var ITEM_TYPES = {…}` + `function getVariant(doc, url)`
+  // --- type rules: `var ITEM_TYPES = {…}` + `function getVariant(doc, url)`; lookup tables
   let itemTypesDecl: Node = null;
+  tables = new Map();
   for (const stmt of ast.body) {
     if (stmt.type === 'FunctionDeclaration' || stmt.type === 'EmptyStatement') continue;
     const d = stmt.type === 'VariableDeclaration' && stmt.declarations.length === 1 ? stmt.declarations[0] : null;
     if (d && isIdent(d.id, 'ITEM_TYPES') && d.init?.type === 'ObjectExpression' && functions.has('getVariant')) {
       itemTypesDecl = d.init;
+      continue;
+    }
+    const entries = d && isIdent(d.id) ? tableEntries(d.init) : null;
+    if (entries) {
+      tables.set(d.id.name, entries);
       continue;
     }
     unknown('topLevelCode');
@@ -428,7 +503,7 @@ function analyzeCode(code: string, spec: TranslatorSpec, warnings: string[]): bo
   };
 
   for (const [name, fn] of functions) {
-    if (['detectWeb', 'getSearchResults', 'getVariant', 'getValueByLabel', 'getTextWithout'].includes(name)) continue;
+    if (['detectWeb', 'getSearchResults', ...HELPERS].includes(name)) continue;
 
     // Collect local variable initialisers and EM handler item names first
     simple(fn, {
@@ -476,9 +551,14 @@ function analyzeCode(code: string, spec: TranslatorSpec, warnings: string[]): bo
           unknown(`unrecognizedValue:${prop}`);
           return;
         }
+        const condition = conditionAround(ancestors, scopeVars(ancestors, vars));
+        if (condition === null) {
+          unknown(`unrecognizedValue:${prop}`);
+          return;
+        }
         // A later assignment to the same field in the same scope replaces the earlier one
-        const same = fields.findIndex((f) => f.field === field && f.rules.join() === ruleIds.join());
-        const mapping: FieldMapping = { id: uid(), field, ...value, rules: ruleIds };
+        const same = fields.findIndex((f) => f.field === field && f.rules.join() === ruleIds.join() && !f.condition && !condition);
+        const mapping: FieldMapping = { id: uid(), field, ...value, rules: ruleIds, ...(condition ? { condition } : {}) };
         if (same === -1) fields.push(mapping);
         else fields[same] = mapping;
       },
@@ -490,17 +570,19 @@ function analyzeCode(code: string, spec: TranslatorSpec, warnings: string[]): bo
         const arg = n.arguments[0];
         const ruleIds = rulesAround(ancestors);
         if (list === 'creators') {
-          const c = parseCreatorPush(arg, ancestors, vars);
+          const c = parseCreatorPush(arg, ancestors);
           if (c) spec.creators.push({ ...c, rules: ruleIds });
           else unknown('creators');
         } else if (list === 'tags') {
-          const tags = parseTagPush(ancestors);
-          if (tags) spec.tags = tags;
+          const tags = parseListPush(arg, ancestors);
+          if (tags) spec.tags = newTagConfig(tags);
           else unknown('tags');
         } else if (list === 'attachments') {
           parseAttachment(arg, ancestors, spec, scopeVars(ancestors, vars), ruleIds, unknown);
         } else if (list === 'notes') {
-          unknown('notes');
+          const note = parseNotePush(arg, scopeVars(ancestors, vars));
+          if (note) spec.notes.push({ id: uid(), ...note, rules: ruleIds });
+          else unknown('notes');
         }
       },
     });
@@ -512,9 +594,8 @@ function analyzeCode(code: string, spec: TranslatorSpec, warnings: string[]): bo
   );
   if (spec.useEM) spec.attachments.snapshot = !snapshotFilteredOut;
   // Dedupe creators (a loop may push in two branches)
-  spec.creators = spec.creators.filter(
-    (c, i, all) => all.findIndex((o) => o.selector === c.selector && o.creatorType === c.creatorType && o.rules.join() === c.rules.join()) === i,
-  );
+  const creatorKey = (c: CreatorMapping) => JSON.stringify([c.from, c.selector, c.value, c.creatorType, c.rules]);
+  spec.creators = spec.creators.filter((c, i, all) => all.findIndex((o) => creatorKey(o) === creatorKey(c)) === i);
   return complete;
 }
 
@@ -530,6 +611,33 @@ function variantGuardKeys(n: Node): string[] | null {
     return keys.every((k: string | null) => k !== null) ? keys : null;
   }
   return null;
+}
+
+/**
+ * The condition of a conditional field: the nearest `if (/re/i.test(<value>))` (or `!…`)
+ * around the assignment, inside any type rule block. undefined = none; null = an `if`
+ * of that form whose value is not recognised.
+ */
+function conditionAround(ancestors: Node[], vars: Vars): FieldCondition | undefined | null {
+  for (let i = ancestors.length - 2; i >= 0; i--) {
+    const a = ancestors[i];
+    if (a.type.includes('Function')) return undefined;
+    if (a.type !== 'IfStatement' || a.alternate) continue;
+    if (variantGuardKeys(a)) return undefined;
+    let test = a.test;
+    let negate = false;
+    if (test.type === 'UnaryExpression' && test.operator === '!') {
+      negate = true;
+      test = test.argument;
+    }
+    if (methodCall(test) !== 'test') continue;
+    const regex = test.callee.object;
+    if (!(regex?.type === 'Literal' && regex.regex?.flags === 'i')) continue;
+    const value = parseValue(test.arguments[0], vars);
+    if (!value || value.fallbacks.length || value.transforms.length) return null;
+    return { source: value.source, pattern: regexOf(regex)!, negate };
+  }
+  return undefined;
 }
 
 /** Reads `var ITEM_TYPES = {…}` and `getVariant()` into type rules. */
@@ -637,58 +745,85 @@ function enclosingForOf(ancestors: Node[]): Node | null {
 
 const loopVar = (loop: Node): string | null => loop?.left?.declarations?.[0]?.id?.name ?? null;
 
-/** Attribute and split pattern of a `for (el of doc.querySelectorAll(…))` loop that pushes values. */
-function loopValue(loop: Node, ancestors: Node[], vars: Vars): { attribute: string; split: string } {
-  const el = loopVar(loop);
-  let attribute = '';
-  let split = '';
-  // Inner `for (let name of <value>.split(/re/))`
-  for (let i = ancestors.length - 1; i >= 0; i--) {
-    const a = ancestors[i];
-    if (a === loop) break;
-    if (a.type === 'ForOfStatement' && methodCall(a.right) === 'split') {
-      split = regexOf(a.right.arguments[0]) ?? '';
-      attribute = elementAttribute(a.right.callee.object, el ?? '') ?? '';
+type ListSource = Pick<TagConfig, 'from' | 'selector' | 'attribute' | 'value' | 'split' | 'transforms'>;
+
+/**
+ * Where the names or tags pushed with `nameNode` come from: a loop over
+ * `doc.querySelectorAll(…)` (elements) or one value, optionally split with
+ * `for (let name of <x>.split(/re/))`, and the clean-up applied to each of them.
+ */
+function parseListPush(nameNode: Node, ancestors: Node[]): ListSource | null {
+  const vars = scopeVars(ancestors, new Map());
+  const qsLoop = enclosingForOf(ancestors);
+  let splitLoop: Node = null;
+  for (let i = ancestors.length - 1; i >= 0 && ancestors[i] !== qsLoop; i--) {
+    if (ancestors[i].type === 'ForOfStatement' && methodCall(ancestors[i].right) === 'split') {
+      splitLoop = ancestors[i];
+      break;
     }
   }
-  if (!split && el) {
-    // `let name = ZU.trimInternal(el.getAttribute('x') || '')`
-    simple(loop.body, {
-      CallExpression(n: Node) {
-        if (methodCall(n) === 'getAttribute' && isIdent(n.callee.object, el)) attribute = str(n.arguments[0]) ?? attribute;
-      },
-    });
+  const split = splitLoop ? regexOf(splitLoop.right.arguments[0]) : '';
+  if (split === null) return null;
+  const splitVar = splitLoop ? loopVar(splitLoop) : null;
+  const el = qsLoop ? loopVar(qsLoop) : null;
+  let attribute = '';
+  const base = (n: Node) => {
+    if (splitVar) return isIdent(n, splitVar);
+    const a = el ? elementAttribute(n, el) : null;
+    if (a === null) return false;
+    attribute = a;
+    return true;
+  };
+  const parsed = parseValue(nameNode, vars, 0, base);
+  if (!parsed || parsed.fallbacks.length) return null;
+  const fromBase = parsed.source.kind === 'constant' && parsed.source.value === BASE;
+
+  if (qsLoop) {
+    if (!fromBase) return null;
+    if (splitLoop) attribute = elementAttribute(splitLoop.right.callee.object, el ?? '') ?? '';
+    return { from: 'elements', selector: querySelectorArg(qsLoop.right, 'querySelectorAll')!, attribute, value: { kind: 'selector', selector: '', attribute: '' }, split, transforms: parsed.transforms };
   }
-  void vars;
-  return { attribute, split };
+  if (splitLoop) {
+    const value = parseValue(splitLoop.right.callee.object, vars);
+    if (!fromBase || !value || value.fallbacks.length || value.transforms.length) return null;
+    return { from: 'value', selector: '', attribute: '', value: value.source, split, transforms: parsed.transforms };
+  }
+  if (fromBase) return null;
+  return { from: 'value', selector: '', attribute: '', value: parsed.source, split: '', transforms: parsed.transforms };
 }
 
-function parseCreatorPush(arg: Node, ancestors: Node[], vars: Vars): Omit<CreatorMapping, 'rules'> | null {
-  const loop = enclosingForOf(ancestors);
-  const selector = loop && querySelectorArg(loop.right, 'querySelectorAll');
-  if (!selector) return null;
-  const { attribute, split } = loopValue(loop, ancestors, vars);
-
+function parseCreatorPush(arg: Node, ancestors: Node[]): Omit<CreatorMapping, 'rules'> | null {
   let creatorType: string | null = null;
   let nameFormat: NameFormat = 'firstLast';
+  let nameNode: Node = null;
   if (zuCall(arg) === 'cleanAuthor') {
     creatorType = str(arg.arguments[1]);
+    nameNode = arg.arguments[0];
     if (arg.arguments[2]?.type === 'Literal' && arg.arguments[2].value === true) nameFormat = 'lastFirst';
   } else if (arg?.type === 'ObjectExpression') {
     creatorType = str(propOf(arg, 'creatorType'));
+    nameNode = propOf(arg, 'lastName');
     if (propOf(arg, 'fieldMode')?.value === 1) nameFormat = 'single';
     else return null;
   }
-  if (!creatorType) return null;
-  return { id: uid(), creatorType, selector, attribute, split, nameFormat };
+  if (!creatorType || !nameNode) return null;
+  const list = parseListPush(nameNode, ancestors);
+  if (!list) return null;
+  const { id, ...rest } = newCreator({ creatorType, nameFormat, ...list });
+  return { id, ...rest };
 }
 
-function parseTagPush(ancestors: Node[]): TranslatorSpec['tags'] | null {
-  const loop = enclosingForOf(ancestors);
-  const selector = loop && querySelectorArg(loop.right, 'querySelectorAll');
-  if (!selector) return null;
-  const { attribute, split } = loopValue(loop, ancestors, new Map());
-  return { selector, attribute, split };
+/** `item.notes.push({ note: '<h2>Title</h2><p>' + ZU.htmlSpecialChars(v).replace(/\n/g, '<br>') + '</p>' })` */
+function parseNotePush(arg: Node, vars: Vars): { title: string; source: ValueSource; fallbacks: ValueSource[]; transforms: Transform[] } | null {
+  const note = propOf(arg, 'note');
+  if (note?.type !== 'BinaryExpression' || str(note.right) !== '</p>' || note.left.type !== 'BinaryExpression') return null;
+  const head = str(note.left.left)?.match(/^(?:<h2>(.*)<\/h2>)?<p>$/);
+  const call = note.left.right;
+  if (!head || methodCall(call) !== 'replace' || zuCall(call.callee.object) !== 'htmlSpecialChars') return null;
+  const value = parseValue(call.callee.object.arguments[0], vars);
+  if (!value) return null;
+  const title = (head[1] ?? '').replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+  return { title, ...value };
 }
 
 const KIND_BY_MIME = new Map(

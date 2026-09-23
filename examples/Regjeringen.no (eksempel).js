@@ -74,7 +74,9 @@ async function scrape(doc, url = doc.location.href) {
 		item.nameOfAct = (attr(doc, 'meta[name="DC.Title"]', 'content') || attr(doc, 'meta[property="og:title"]', 'content')).replace(/\s+-\s+/g, ' ');
 	}
 	if (['nou', 'proposisjon', 'melding'].includes(variant)) {
-		item.shortTitle = attr(doc, 'meta[property="og:title"]', 'content');
+		if (/ - /i.test(attr(doc, 'meta[name="DC.Title"]', 'content'))) {
+			item.shortTitle = attr(doc, 'meta[property="og:title"]', 'content');
+		}
 	}
 	if (variant == 'nou') {
 		item.series = 'Norges offentlige utredninger';
@@ -104,6 +106,10 @@ async function scrape(doc, url = doc.location.href) {
 			let name = ZU.trimInternal(creator.getAttribute('content') || '');
 			if (name) item.creators.push({ lastName: name, creatorType: 'author', fieldMode: 1 });
 		}
+	}
+	if (variant == 'nou') {
+		let authorName = (attr(doc, 'meta[name="DC.Description"]', 'content').match(/([A-ZÆØÅ][a-zæøåA-ZÆØÅ\s-]+(?:utvalget|kommisjonen|komiteen|rådet|gruppen))/) || [])[1] || '';
+		if (authorName) item.creators.push({ lastName: authorName, creatorType: 'author', fieldMode: 1 });
 	}
 	for (let tag of doc.querySelectorAll('meta[name="DC.Subject"]')) {
 		for (let name of (tag.getAttribute('content') || '').split(/,/)) {
@@ -149,9 +155,9 @@ async function scrape(doc, url = doc.location.href) {
 {
 	"generator": "zotero-translator-generator",
 	"version": 1,
-	"codeHash": "499c1552",
+	"codeHash": "58427b88",
 	"spec": {
-		"version": 2,
+		"version": 3,
 		"meta": {
 			"translatorID": "b7e3c1a2-5d4f-4e6a-9c8b-1f2e3d4c5b6a",
 			"label": "Regjeringen.no (eksempel)",
@@ -162,7 +168,7 @@ async function scrape(doc, url = doc.location.href) {
 		"itemType": "webpage",
 		"typeRules": [
 			{
-				"id": "d5k0d47s",
+				"id": "p87nkzf2",
 				"name": "NOU",
 				"itemType": "book",
 				"condition": {
@@ -176,7 +182,7 @@ async function scrape(doc, url = doc.location.href) {
 				}
 			},
 			{
-				"id": "8eja0dri",
+				"id": "92ffikje",
 				"name": "Proposisjon",
 				"itemType": "book",
 				"condition": {
@@ -190,7 +196,7 @@ async function scrape(doc, url = doc.location.href) {
 				}
 			},
 			{
-				"id": "qosjl8b0",
+				"id": "innx31gg",
 				"name": "Melding",
 				"itemType": "book",
 				"condition": {
@@ -204,7 +210,7 @@ async function scrape(doc, url = doc.location.href) {
 				}
 			},
 			{
-				"id": "jp0ulvou",
+				"id": "36080dgn",
 				"name": "Rundskriv",
 				"itemType": "statute",
 				"condition": {
@@ -218,7 +224,7 @@ async function scrape(doc, url = doc.location.href) {
 				}
 			},
 			{
-				"id": "eia5i32y",
+				"id": "2l1u45q9",
 				"name": "Dokument",
 				"itemType": "document",
 				"condition": {
@@ -240,7 +246,7 @@ async function scrape(doc, url = doc.location.href) {
 		},
 		"fields": [
 			{
-				"id": "0p43wb09",
+				"id": "la3vcu19",
 				"field": "title",
 				"source": {
 					"kind": "selector",
@@ -264,7 +270,7 @@ async function scrape(doc, url = doc.location.href) {
 				"rules": []
 			},
 			{
-				"id": "d90xxio0",
+				"id": "qlwj1e1t",
 				"field": "shortTitle",
 				"source": {
 					"kind": "selector",
@@ -274,13 +280,22 @@ async function scrape(doc, url = doc.location.href) {
 				"fallbacks": [],
 				"transforms": [],
 				"rules": [
-					"d5k0d47s",
-					"8eja0dri",
-					"qosjl8b0"
-				]
+					"p87nkzf2",
+					"92ffikje",
+					"innx31gg"
+				],
+				"condition": {
+					"source": {
+						"kind": "selector",
+						"selector": "meta[name=\"DC.Title\"]",
+						"attribute": "content"
+					},
+					"pattern": " - ",
+					"negate": false
+				}
 			},
 			{
-				"id": "t998olzm",
+				"id": "goebovy1",
 				"field": "series",
 				"source": {
 					"kind": "constant",
@@ -289,11 +304,11 @@ async function scrape(doc, url = doc.location.href) {
 				"fallbacks": [],
 				"transforms": [],
 				"rules": [
-					"d5k0d47s"
+					"p87nkzf2"
 				]
 			},
 			{
-				"id": "ogjzrdzp",
+				"id": "zrzl4qb5",
 				"field": "seriesNumber",
 				"source": {
 					"kind": "selector",
@@ -308,11 +323,11 @@ async function scrape(doc, url = doc.location.href) {
 					}
 				],
 				"rules": [
-					"d5k0d47s"
+					"p87nkzf2"
 				]
 			},
 			{
-				"id": "5g2t311l",
+				"id": "kqj7g86c",
 				"field": "publisher",
 				"source": {
 					"kind": "selector",
@@ -330,7 +345,7 @@ async function scrape(doc, url = doc.location.href) {
 				"rules": []
 			},
 			{
-				"id": "xeshfmy7",
+				"id": "3ymtkwbz",
 				"field": "code",
 				"source": {
 					"kind": "selector",
@@ -340,11 +355,11 @@ async function scrape(doc, url = doc.location.href) {
 				"fallbacks": [],
 				"transforms": [],
 				"rules": [
-					"jp0ulvou"
+					"36080dgn"
 				]
 			},
 			{
-				"id": "oialcqin",
+				"id": "o7iexvdc",
 				"field": "type",
 				"source": {
 					"kind": "selector",
@@ -354,11 +369,11 @@ async function scrape(doc, url = doc.location.href) {
 				"fallbacks": [],
 				"transforms": [],
 				"rules": [
-					"eia5i32y"
+					"2l1u45q9"
 				]
 			},
 			{
-				"id": "4l69beu5",
+				"id": "2pvgsjnd",
 				"field": "place",
 				"source": {
 					"kind": "constant",
@@ -369,7 +384,7 @@ async function scrape(doc, url = doc.location.href) {
 				"rules": []
 			},
 			{
-				"id": "5wyb0aoa",
+				"id": "n4qmnrw8",
 				"field": "date",
 				"source": {
 					"kind": "selector",
@@ -381,7 +396,7 @@ async function scrape(doc, url = doc.location.href) {
 				"rules": []
 			},
 			{
-				"id": "2g6uj5d9",
+				"id": "nwcn8295",
 				"field": "language",
 				"source": {
 					"kind": "selector",
@@ -398,7 +413,7 @@ async function scrape(doc, url = doc.location.href) {
 				"rules": []
 			},
 			{
-				"id": "93iku3so",
+				"id": "0yvplfgt",
 				"field": "abstractNote",
 				"source": {
 					"kind": "selector",
@@ -412,27 +427,65 @@ async function scrape(doc, url = doc.location.href) {
 		],
 		"creators": [
 			{
-				"id": "akscmn5b",
+				"id": "mguby2dc",
 				"creatorType": "author",
+				"from": "elements",
 				"selector": "meta[name=\"DC.Creator\"]",
 				"attribute": "content",
+				"value": {
+					"kind": "selector",
+					"selector": "",
+					"attribute": ""
+				},
 				"split": "",
+				"transforms": [],
 				"nameFormat": "single",
 				"rules": [
-					"jp0ulvou"
+					"36080dgn"
+				]
+			},
+			{
+				"id": "llf46dre",
+				"creatorType": "author",
+				"from": "value",
+				"selector": "",
+				"attribute": "",
+				"value": {
+					"kind": "selector",
+					"selector": "meta[name=\"DC.Description\"]",
+					"attribute": "content"
+				},
+				"split": "",
+				"transforms": [
+					{
+						"kind": "regex",
+						"pattern": "([A-ZÆØÅ][a-zæøåA-ZÆØÅ\\s-]+(?:utvalget|kommisjonen|komiteen|rådet|gruppen))"
+					}
+				],
+				"nameFormat": "single",
+				"rules": [
+					"p87nkzf2"
 				]
 			}
 		],
 		"tags": {
+			"from": "elements",
 			"selector": "meta[name=\"DC.Subject\"]",
 			"attribute": "content",
-			"split": ","
+			"value": {
+				"kind": "selector",
+				"selector": "",
+				"attribute": ""
+			},
+			"split": ",",
+			"transforms": []
 		},
+		"notes": [],
 		"attachments": {
 			"snapshot": true,
 			"files": [
 				{
-					"id": "x4nyq7xw",
+					"id": "bw2pe723",
 					"selector": "a[href*=\"/contentassets/\"]",
 					"attribute": "",
 					"all": false,
@@ -443,7 +496,7 @@ async function scrape(doc, url = doc.location.href) {
 					"rules": []
 				},
 				{
-					"id": "f55am5ts",
+					"id": "b3h9mtgy",
 					"selector": "a[href*=\"/contentassets/\"]",
 					"attribute": "",
 					"all": true,
@@ -452,11 +505,11 @@ async function scrape(doc, url = doc.location.href) {
 					"titleFrom": "text",
 					"title": "Vedlegg PDF",
 					"rules": [
-						"d5k0d47s"
+						"p87nkzf2"
 					]
 				},
 				{
-					"id": "rk9dva5a",
+					"id": "xp70jx73",
 					"selector": "a[href*=\"/contentassets/\"]",
 					"attribute": "",
 					"all": false,
@@ -467,7 +520,7 @@ async function scrape(doc, url = doc.location.href) {
 					"rules": []
 				},
 				{
-					"id": "40n9z2d7",
+					"id": "zk29dkwo",
 					"selector": "a[href*=\"/contentassets/\"]",
 					"attribute": "",
 					"all": false,

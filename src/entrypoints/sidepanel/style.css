@@ -190,6 +190,17 @@ select.add.small { width: auto; font-size: 12px; padding: 2px 4px; }
 
 .transforms { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .transform { display: flex; gap: 4px; align-items: center; width: 100%; }
+.transform.wide { flex-wrap: wrap; }
+.transform > select { width: auto; flex: 1; }
+.table-editor { display: flex; flex-direction: column; gap: 4px; flex-basis: 100%; }
+.table-editor textarea { width: 100%; resize: vertical; }
+
+/* Templates and conditions */
+.template { display: flex; flex-direction: column; gap: 4px; }
+.template-part { display: flex; flex-direction: column; gap: 4px; padding: 6px 0 6px 10px; border-left: 2px solid var(--accent); }
+.template-part > .mapping-head .mono { font-weight: 600; }
+.condition { display: flex; flex-direction: column; gap: 4px; padding-left: 10px; border-left: 2px solid var(--info); }
+.value.note { white-space: pre-wrap; }
 .chip {
   display: inline-block;
   padding: 1px 8px;

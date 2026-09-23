@@ -180,7 +180,7 @@ Kjøres i innholdsskriptet, altså i sidens DOM. Ugyldige selektorer gir ingen t
 
 ### `src/lib/zu.ts`
 
-Forenklede utgaver av `trimInternal`, `cleanAuthor`, `strToISO`, `cleanDOI`, `cleanISBN`, `cleanISSN` og `capitalizeTitle` for `evaluate.ts`. De er skrevet fra bunnen av. `strToISO` forstår norske og engelske månedsnavn. Zoteros egne utgaver brukes av motoren.
+Forenklede utgaver av `trimInternal`, `cleanAuthor`, `strToISO`, `cleanDOI`, `cleanISBN`, `cleanISSN`, `capitalizeTitle` og `htmlSpecialChars` for `evaluate.ts`. De er skrevet fra bunnen av. `strToISO` forstår norske og engelske månedsnavn. Zoteros egne utgaver brukes av motoren.
 
 ### `src/lib/engine.ts` og `src/lib/engineProtocol.ts`
 
@@ -210,6 +210,7 @@ Meldingene er beskrevet i `engineProtocol.ts`; se [Zoteros motor](#zoteros-motor
 | `describe(el)` | Selektorfragment for ett element: stabil `id` → stabile attributter → inntil to stabile klasser → tagg. |
 | `isStableClass(c)`, `isStableId(id)` | Filtrene for presentasjonsklasser og genererte navn. |
 | `metaTags(doc)`, `looksLikeEMSource(tags)` | Metatagger på siden; om de ligner kilder Embedded Metadata forstår. |
+| `jsonLdPaths(doc)` | Stiene i sidens JSON-LD med en eksempelverdi, etter de samme reglene som `getJSONLD` (forslagene i kilden *JSON-LD*). |
 
 ### `src/lib/schema.ts` og `src/assets/schema.json`
 
@@ -244,8 +245,8 @@ Typer for meldingene mellom panel og innholdsskript.
 | `sidepanel/App.tsx` | Hovedkomponenten: tilstand, fanesporing, evaluering, kjøring i motoren (500 ms etter siste endring), elementvelger og seksjonene Translator, Gjenkjenning og Kode, samt bunnlinjen med lisensmerknad. |
 | `sidepanel/testing.tsx` | Seksjonene Forhåndsvisning og Testcaser: resultat fra motoren (eller `evaluate()` i Firefox), *Kjør alle tester*, diff, *Bruk det nye resultatet* og selektortabellen. |
 | `sidepanel/rules.tsx` | Elementtype og typeregler (`ItemTypeControls`). |
-| `sidepanel/mapping.tsx` | Seksjonene Felt og Personer, kildeeditoren (`SourceEditor`, brukt også av typeregler og reservekilder), «Gjelder for» (`RulesChips`) og standardvalg for oppryddinger og attributter. |
-| `sidepanel/files.tsx` | Seksjonene Emneord og Vedlegg. |
+| `sidepanel/mapping.tsx` | Seksjonene Felt og Personer, kildeeditoren (`SourceEditor`, brukt også av typeregler, betingelser, reservekilder og maldeler), malredigering (`TemplateEditor`), kilde med reservekilder og oppryddinger (`ChainEditor`), oppryddinger (`Transforms`, med tabeller og datoformat), «Hentes fra» (`ListFromSelect`), «Gjelder for» (`RulesChips`) og standardvalg for oppryddinger og attributter. |
+| `sidepanel/files.tsx` | Seksjonene Emneord, Notater og Vedlegg. |
 | `sidepanel/OpenDialog.tsx` | Dialogen *Åpne…*. |
 | `sidepanel/components.tsx` | `Section`, `Field`, `Count`, `SelectorInput`, `Alternatives`. |
 | `sidepanel/tab.ts` | Kommunikasjon med fanen: `activeTab`, `ensureContent`, `pick`, `evaluateSpec`, `pageInfo`, `pageHtml`, `highlight`, og `loadInTab` for tester med *Vent på skript*. |
@@ -256,7 +257,7 @@ Typer for meldingene mellom panel og innholdsskript.
 
 ```ts
 interface TranslatorSpec {
-  version: 2;
+  version: 3;
   meta: { translatorID; label; creator; target; priority };
   itemType: string;                       // typen, eller standardtypen med regler
   typeRules: TypeRule[];                  // tom = én type
@@ -265,7 +266,8 @@ interface TranslatorSpec {
   detection: { urlPattern: string; selector: string };
   fields: FieldMapping[];
   creators: CreatorMapping[];
-  tags: { selector: string; attribute: string; split: string };
+  tags: TagConfig;
+  notes: NoteMapping[];
   attachments: { snapshot: boolean; files: FileAttachment[] };
   multiple: { enabled: boolean; rowSelector: string };
   testUrls: string[];
@@ -277,20 +279,37 @@ type RuleCondition =
   | { kind: 'exists'; selector: string }
   | { kind: 'value'; source: ValueSource; pattern: string };   // regex med flagget i
 
-interface FieldMapping { id; field; source: ValueSource; fallbacks: ValueSource[]; transforms: Transform[]; rules: string[] }
+// En kilde med reservekilder og oppryddinger: felt, notater og deler av en mal
+interface ValueChain { source: ValueSource; fallbacks: ValueSource[]; transforms: Transform[] }
+interface FieldMapping extends ValueChain { id; field; rules: string[]; condition?: FieldCondition }
+interface FieldCondition { source: ValueSource; pattern: string; negate: boolean }  // regex med flagget i
+interface NoteMapping extends ValueChain { id; title: string; rules: string[] }
+interface TemplatePart extends ValueChain { name: string }    // name er et JavaScript-navn
 
 type ValueSource =
   | { kind: 'selector'; selector: string; attribute: string; all?: boolean; join?: string; exclude?: string }
   | { kind: 'label'; label: string }
   | { kind: 'constant'; value: string }
-  | { kind: 'url' };
+  | { kind: 'url' }
+  | { kind: 'template'; template: string; parts: TemplatePart[] }
+  | { kind: 'jsonld'; path: string };
 
 type Transform =
   | { kind: 'regex'; pattern } | { kind: 'replace'; pattern; replacement }
   | { kind: 'date' } | { kind: 'doi' } | { kind: 'isbn' } | { kind: 'issn' }
-  | { kind: 'titleCase' } | { kind: 'prefix'; value } | { kind: 'suffix'; value };
+  | { kind: 'titleCase' } | { kind: 'prefix'; value } | { kind: 'suffix'; value }
+  | { kind: 'map'; name: string; entries: [string, string][]; unmatched: 'keep' | 'empty' }
+  | { kind: 'formatDate'; locale: 'nb' | 'en' };
 
-interface CreatorMapping { id; creatorType; selector; attribute; split; nameFormat: 'firstLast' | 'lastFirst' | 'single'; rules: string[] }
+// Personer og emneord: fra alle elementer som passer, eller fra én verdi
+interface CreatorMapping {
+  id; creatorType; from: 'elements' | 'value';
+  selector; attribute;          // from = 'elements'
+  value: ValueSource;           // from = 'value'
+  split; transforms: Transform[];                // oppryddinger av hvert navn
+  nameFormat: 'firstLast' | 'lastFirst' | 'single'; rules: string[];
+}
+interface TagConfig { from; selector; attribute; value: ValueSource; split; transforms: Transform[] }
 
 interface FileAttachment {
   id; selector; attribute; all: boolean; urlFilter: string;
@@ -302,6 +321,9 @@ interface FileAttachment {
 - `rules` inneholder regel-ID-er, og `default` for standardtypen. Tom liste betyr alle typer.
 - Kilden *Metatagg* i grensesnittet er ingen egen type, men en `selector`-kilde med selektor som begynner på `meta[` og attributtet `content`.
 - **Versjon 1** (0.1–0.2) hadde `tagSelector` og `attachments.pdfSelector` og manglet `typeRules`, `fallbacks`, `rules` og `attribute`. `migrateSpec` fyller inn standardverdier og gjør `pdfSelector` om til en vedleggsrad.
+- **Versjon 2** (0.3–0.4) manglet `from`, `value` og `transforms` på personer og emneord, `condition` på felt og `notes`. `migrateSpec` fyller inn `from: 'elements'`, tomme oppryddinger og en tom notatliste.
+- Navnet på en tabell (`map.name`) er det brukeren skrev. `resolveTables()` lager det endelige navnet i koden (`tableName()`, pluss `_2` osv. ved kollisjon) på en kopi av innstillingene; importøren leser navnet fra koden.
+- Kilder som ikke leser noe ennå (tom selektor, etikett, sti eller mal), gir `''` i koden. Et felt der ingen kilde leser noe, utelates (`effectiveChain()`), både i koden og i `evaluate()`.
 
 Endres modellen på en måte som ikke er bakoverkompatibel, må `version` økes, `migrateSpec` utvides, og importøren må kunne lese den gamle formen.
 
@@ -312,7 +334,7 @@ Panelet sender meldinger til innholdsskriptet med `tabs.sendMessage` (`PanelToCo
 | Melding | Svar | Formål |
 |---|---|---|
 | `{ type: 'ping' }` | `'pong'` | Om innholdsskriptet kjører. |
-| `{ type: 'pageInfo' }` | `PageInfo` | Adresse, tittel, metatagger, om siden egner seg for EM, om den har JSON-LD. |
+| `{ type: 'pageInfo' }` | `PageInfo` | Adresse, tittel, metatagger, om siden egner seg for EM, om den har JSON-LD, og stiene i JSON-LD. |
 | `{ type: 'evaluate', spec }` | `Evaluation` eller `{ error }` | Treff og verdier per felt, og forhåndsvisning i Firefox. |
 | `{ type: 'pageHtml' }` | `PageHtml` | Adressen og sidens HTML slik den er nå (etter at sidens skript har kjørt), uten utvidelsens overlegg. Sendes til motoren. |
 | `{ type: 'highlight', selector }` | `true` | Markerer treff med blå ramme; tom selektor fjerner markeringen. |
@@ -389,12 +411,13 @@ npm test
 | `tests/generator.test.ts` | Hode og struktur; at generert kode gir **samme element som forhåndsvisningen**; listesider; EM-varianten; escaping; oppryddingskjeder og parenteser; dobbelt mappede felt; filnavn. |
 | `tests/importer.test.ts` | Rundtur med innbakte innstillinger; `*/` i verdier; oppdagelse av håndredigering; at **generer → importer → generer gir byte-identisk kode** (med og uten EM); håndskrevne mønstre og advarsler; «behold koden»; `indexOf`-betingelser; syntaksfeil. |
 | `tests/selector.test.ts` | Filtrering av klasser; entydige og generaliserte selektorer; kandidater; metatagger. |
+| `tests/features.test.ts` | Funksjonene fra 0.5.0: maler (også valgfrie deler), tabeller (behold/tom, navnekollisjoner), datoformatering, JSON-LD (`@graph`, lister, ugyldig JSON), betingelser (også negert), personer og emneord fra én verdi med opprydding, notater (escaping, flere notater), kilder som ikke er valgt ennå, migrering fra versjon 2. Kjører koden i sandkassen, sammenligner med forhåndsvisningen og tester rundturen med og uten EM på ett samleoppsett med testsiden `jsonld.html`. |
 | `tests/robustness.test.ts` | Selektorsjekken: hvilke selektorer som tas med, treff per side, «Gjelder for», ugyldige selektorer og etiketter. |
 | `tests/examples.test.ts` | Oppsett som gjenskaper translatorene for **Regjeringen.no, Stortinget og Lovdata** (typeregler, flere vedlegg, etiketter, alle treff, ignorerte elementer, reservekilder). Kjører koden mot testsider, sammenligner med forhåndsvisningen, kontrollerer konkrete verdier og tester rundturen gjennom importøren, med og uten EM. Med `BUILD_EXAMPLES=1` skrives filene i `examples/` på nytt. |
 | `tests/harness.ts` | Et minimalt Zotero-sandkassemiljø: `Zotero.Item`, `text`, `attr`, `ZU` (fra `zu.ts`), `Zotero.selectItems`, `requestDocument` (fra fixturer) og en etterligning av Embedded Metadata. Kjører generert kode med `new Function` og samler lagrede elementer. |
 | `tests/specs.ts` | Et felles eksempeloppsett for en rapportside, og hjelperne `field()` og `sel()`. |
 | `tests/exampleSpecs.ts` | Oppsettene for Regjeringen.no, Stortinget og Lovdata, delt av `examples.test.ts` og `robustness.test.ts`. |
-| `tests/fixtures/` | `report.html` (enkeltside), `list.html` (listeside), og testsider med samme struktur som regjeringen.no (NOU, rundskriv, nyhet), stortinget.no (innstilling) og lovdata.no (lov). |
+| `tests/fixtures/` | `report.html` (enkeltside), `list.html` (listeside), `jsonld.html` (JSON-LD med `@graph`), testsider med samme struktur som regjeringen.no (NOU, rundskriv, nyhet), stortinget.no (innstilling) og lovdata.no (lov), og `lovdata-dom.html`, et forkortet utdrag av HR-2021-2580-A fra lovdata.no (rettsavgjørelser er ikke vernet etter åndsverkloven § 14). |
 
 **Kontroller utover enhetstestene.** Før større endringer i generatoren er det nyttig å:
 
@@ -508,7 +531,15 @@ Mellom versjoner beholder utviklingsbygg samme versjonsnummer. Når du laster et
 
 ### Ny kildetype eller nytt attributt
 
-Samme mønster som over: `ValueSource` → `sourceExpr` (eventuelt med en hjelpefunksjon som `LABEL_HELPER`, tatt med via en `uses…`-funksjon i `generateTranslator`) → `readSource` → `parseValue` (og `KNOWN_FUNCTIONS` for hjelpefunksjonen) → `SourceEditor` i `mapping.tsx` → `migrateSpec` hvis modellen får nye påkrevde felt.
+Samme mønster som over: `ValueSource` → `sourceExpr` (eventuelt med en hjelpefunksjon som `LABEL_HELPER`, tatt med via en `uses…`-funksjon i `generateTranslator`) → `readSource` → `parseValue` (og `HELPERS` for hjelpefunksjonen) → `sourceUses` i `robustness.ts` → `SourceEditor` i `mapping.tsx` → `migrateSpec` hvis modellen får nye påkrevde felt.
+
+### Ny hjelpefunksjon i den genererte koden
+
+Eksempler: `fillTemplate`, `formatDate` og `getJSONLD`.
+
+1. Skriv funksjonen som en konstant (`*_HELPER`) i `generator.ts`, og ta den med i `generateTranslator()` bare når den brukes (`uses…(spec)`, som går gjennom `allSources()` eller `allTransforms()`).
+2. Speil den nøyaktig i `evaluate.ts`, og legg navnet til i `HELPERS` i `importer.ts`, slik at funksjonen ikke gir advarselen *Hjelpefunksjoner*.
+3. Kontroller at koden går gjennom zotero/translators' ESLint (bl.a. `camelcase`, `quote-props`, `brace-style: stroustrup`, `no-lone-blocks`, ubrukte parametre med `_`), f.eks. ved å bruke den i et eksempel og kjøre `npm run lint-examples`.
 
 ### Ny betingelse for typeregler
 

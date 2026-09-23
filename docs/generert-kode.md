@@ -10,7 +10,7 @@ Dette dokumentet beskriver translatorfilene utvidelsen lager: filens oppbygning,
 4. [Funksjonene](#4-funksjonene)
 5. [Typeregler](#5-typeregler)
 6. [Felt](#6-felt)
-7. [Personer og emneord](#7-personer-og-emneord)
+7. [Personer, emneord og notater](#7-personer-emneord-og-notater)
 8. [Vedlegg](#8-vedlegg)
 9. [Embedded Metadata-varianten](#9-embedded-metadata-varianten)
 10. [Hjelpefunksjoner](#10-hjelpefunksjoner)
@@ -27,12 +27,13 @@ En generert fil har disse delene, i denne rekkefølgen:
 |---|---|---|
 | Hode | JSON-objekt med translatorens metadata | Ja |
 | Lisensblokk | Kommentar med AGPL-lisensen og copyright-linje | Ja |
+| Tabeller (`var DOMSTOLER = {…}`) | Tabellene til *Slå opp i tabell* | Bare når oppryddingen brukes |
 | `ITEM_TYPES` og `getVariant` | Typereglene | Bare med typeregler |
 | `detectWeb` | Avgjør om og hvordan siden kan lagres | Ja |
 | `getSearchResults` | Finner treffene på listesider | Bare når *Liste-/søkesider* er på og *Treff-lenker* er fylt ut |
 | `doWeb` | Inngangspunktet når brukeren lagrer | Ja |
 | `scrape` | Lager elementet fra én side | Ja |
-| `getValueByLabel`, `getTextWithout` | Hjelpefunksjoner | Bare når kildene brukes |
+| `getValueByLabel`, `getTextWithout`, `fillTemplate`, `formatDate`, `getJSONLD` | Hjelpefunksjoner | Bare når kildene eller oppryddingene brukes |
 | Innstillingsblokk | Innstillingene som kommentar | Bare når *Bak inn innstillingene i filen* er på |
 | Testcaser | `var testCases = [...]` mellom faste markører | Ja (tom liste hvis ingen tester) |
 
@@ -88,10 +89,12 @@ Lisensen gjelder translatoren som lages. Den er den samme som for selve utvidels
 
 Formen avhenger av innstillingene under *Gjenkjenning* og av om typeregler er i bruk. Når både URL-mønster og element er satt, kombineres de med `&&`. Med én elementtype returneres typen direkte (`return 'report';`); med typeregler og standardtype returneres `ITEM_TYPES[getVariant(doc, url)]`; med typeregler uten standardtype kontrolleres regeltreffet først (se [kapittel 5](#5-typeregler)).
 
+Parametre som ikke brukes, får `_` foran navnet, slik zotero/translators' lint krever: `_url` når bare et element kontrolleres, og `_doc, _url` når det ikke finnes betingelser eller typeregler. En ubrukt `doc` foran en brukt `url` er tillatt og beholder navnet.
+
 **Ingen betingelser, ingen listesider** – alle sider innenfor target er enkeltsider:
 
 ```js
-function detectWeb(doc, url) {
+function detectWeb(_doc, _url) {
 	return 'report';
 }
 ```
@@ -137,7 +140,7 @@ function detectWeb(doc, url) {
 **Bare listesider, ingen betingelser** – treff-lenker avgjør:
 
 ```js
-function detectWeb(doc, url) {
+function detectWeb(doc, _url) {
 	if (getSearchResults(doc, true)) {
 		return 'multiple';
 	}
@@ -299,6 +302,8 @@ Tabellen viser koden uten Embedded Metadata (direkte tilordning).
 | Element på siden, annet attributt | `item.date = attr(doc, 'time', 'datetime');` |
 | Metatagg | `item.title = attr(doc, 'meta[name="citation_title"]', 'content');` |
 | Etikett i faktaboks | `item.codeNumber = getValueByLabel(doc, 'Dato');` |
+| JSON-LD | `item.title = getJSONLD(doc, 'headline');` |
+| Sett sammen (mal) | `item.nameOfAct = fillTemplate('{type} {dato} [nr. {nr}] {tittel}', { type: …, dato: …, nr: …, tittel: … });` |
 | Fast verdi | `item.place = 'Oslo';` |
 | Sidens URL | `item.url = url;` |
 | Med reservekilder | `item.title = attr(doc, 'meta[name="DC.Title"]', 'content') \|\| attr(doc, 'meta[property="og:title"]', 'content');` |
@@ -309,6 +314,23 @@ Tabellen viser koden uten Embedded Metadata (direkte tilordning).
 - Med *alle treff* leses attributter med `el.getAttribute(…)` (eller `el.href`), og tomme verdier fjernes med `filter(Boolean)`.
 - Uten Embedded Metadata legges `item.url = url;` til automatisk for typer som har feltet `url`, når det ikke er mappet.
 - Felt som ikke finnes for elementtypen, utelates. Er et felt mappet flere ganger for samme type, brukes den første mappingen.
+- Kilder som ikke leser noe ennå (element uten selektor, tom etikett, sti eller mal), gir `''`. Et felt der ingen av kildene leser noe, utelates helt.
+- I en mal er hver del et uttrykk i objektet til `fillTemplate`. Nøkler er uten anførselstegn når de er gyldige navn, slik zotero/translators' lint krever (`quote-props`).
+
+### Betingelser
+
+Med **Bare når …** legges feltets linjer i en `if`. Mønsteret får flagget `i`, og *ikke passer med* gir `!`:
+
+```js
+if (/ - /i.test(attr(doc, 'meta[name="DC.Title"]', 'content'))) {
+	item.shortTitle = attr(doc, 'meta[property="og:title"]', 'content');
+}
+if (!/retracted/i.test(ZU.trimInternal(text(doc, 'p.status')))) {
+	…
+}
+```
+
+Med typeregler står `if`-en inni blokken for typene feltet gjelder for.
 
 ### Oppryddinger
 
@@ -326,18 +348,26 @@ Oppryddinger legges rundt uttrykket i rekkefølge. `X` står for uttrykket foran
 | Title Case | `ZU.capitalizeTitle(X.toLowerCase(), true)` |
 | Legg til foran | `'IS ' + X` |
 | Legg til bak | `X + '/2024'` |
+| Slå opp i tabell, *behold verdien* | `DOMSTOLER[court] \|\| court` (verdien legges først i en variabel, se under) |
+| Slå opp i tabell, *tom* | `DOMSTOLER[X] \|\| ''` |
+| Skriv ut dato | `formatDate(X, 'nb')` eller `formatDate(X, 'en')` |
 
 - Er `X` ikke et enkelt funksjonskall eller en variabel, settes det i parentes, slik at rekkefølgen for operatorene blir riktig (f.eks. `(a || b).replace(…)`).
-- *Dato → ISO* bruker verdien to ganger (den opprinnelige teksten beholdes hvis Zotero ikke forstår datoen). Verdien legges derfor først i en variabel med samme navn som feltet:
+- *Dato → ISO* og *Slå opp i tabell* med *behold verdien* bruker verdien to ganger (den opprinnelige teksten beholdes når Zotero ikke forstår datoen, eller verdien ikke står i tabellen). Verdien legges derfor først i en variabel med samme navn som feltet:
 
 ```js
 let date = ZU.trimInternal(text(doc, 'dd.published'));
 item.date = ZU.strToISO(date) || date;
+
+let court = (url.match(/\/avgjorelse\/([a-z]+)-/) || [])[1] || '';
+item.court = DOMSTOLER[court] || court;
 ```
 
-- Strenger escapes (`'`, `\`, linjeskift), og regex-mønstre skrives som literaler der skråstreker escapes. Et ugyldig mønster skrives i stedet som `new RegExp('…')`, slik at resten av filen fortsatt er gyldig JavaScript. Feilen oppstår da først når Zotero kjører linjen, og panelet varsler om det (se [Brukerveiledning](brukerveiledning.md#510-kode)).
+  Inni en mal gjentas uttrykket i stedet, fordi hver del er ett uttrykk: `DOKUMENTTYPER[(url.match(…) || [])[1] || ''] || ((url.match(…) || [])[1] || '')`.
 
-## 7. Personer og emneord
+- Strenger escapes (`'`, `\`, linjeskift), og regex-mønstre skrives som literaler der skråstreker escapes. Et ugyldig mønster skrives i stedet som `new RegExp('…')`, slik at resten av filen fortsatt er gyldig JavaScript. Feilen oppstår da først når Zotero kjører linjen, og panelet varsler om det (se [Brukerveiledning](brukerveiledning.md#511-kode)).
+
+## 7. Personer, emneord og notater
 
 ### Personer
 
@@ -380,6 +410,33 @@ for (let creator of doc.querySelectorAll('.editors')) {
 }
 ```
 
+**Opprydding av hvert navn** legges rundt navnet etter delingen (eller rundt teksten fra elementet uten deling):
+
+```js
+for (let creator of doc.querySelectorAll('#metaField_rettsmedlemmer')) {
+	for (let name of creator.textContent.split(/,\s*|\s+og\s+/i)) {
+		name = (ZU.trimInternal(name).replace(/^(Dommerne|Dommer)\s+/g, '')).replace(/\.$/g, '');
+		if (name) item.creators.push(ZU.cleanAuthor(name, 'author'));
+	}
+}
+```
+
+Med **Hentes fra: Én verdi** leses navnet fra kilden, med oppryddingene rundt. Variabelen får navn etter rollen (`authorName`, `editorName` …), med tall bak når samme rolle brukes flere ganger:
+
+```js
+let authorName = getValueByLabel(doc, 'Departement');
+if (authorName) item.creators.push({ lastName: authorName, creatorType: 'author', fieldMode: 1 });
+```
+
+Med *Del på* blir det en løkke over delene av verdien:
+
+```js
+for (let name of getJSONLD(doc, 'author.name').split(/;/i)) {
+	name = ZU.trimInternal(name);
+	if (name) item.creators.push(ZU.cleanAuthor(name, 'author'));
+}
+```
+
 ### Emneord
 
 ```js
@@ -395,6 +452,23 @@ for (let tag of doc.querySelectorAll('meta[name="DC.Subject"]')) {
 		if (name) item.tags.push(name);
 	}
 }
+
+// Én verdi, delt på punktum
+for (let name of getTextWithout(doc, '#metaField_stikkord', 'a').split(/\.\s*/)) {
+	name = ZU.trimInternal(name);
+	if (name) item.tags.push(name);
+}
+```
+
+Oppryddinger av hvert emneord legges rundt `ZU.trimInternal(name)` som for personer.
+
+### Notater
+
+Hvert notat leses som et felt (kilde, reservekilder, oppryddinger) inn i en variabel (`note`, `note2` …). Teksten escapes med Zoteros `ZU.htmlSpecialChars`, og linjeskift blir `<br>`. Overskriften escapes når koden lages:
+
+```js
+let note = ZU.trimInternal(text(doc, '#metaField_henvisning')).replace(/\s*\|\s*/g, '\n');
+if (note) item.notes.push({ note: '<h2>Henvisninger i teksten</h2><p>' + ZU.htmlSpecialChars(note).replace(/\n/g, '<br>') + '</p>' });
 ```
 
 ## 8. Vedlegg
@@ -530,6 +604,68 @@ function getTextWithout(doc, selector, exclude) {
 ```
 
 Elementet klones, slik at selve dokumentet ikke endres.
+
+**Sett sammen (mal):**
+
+```js
+function fillTemplate(template, values) {
+	let fill = text => text.replace(/\{(\w+)\}/g, (_, name) => values[name] || '');
+	// Optional parts in [ ] are left out when one of their values is empty
+	let kept = template.replace(/\[([^\]]*)\]/g, (_, inner) => ((inner.match(/\{\w+\}/g) || []).every(part => values[part.slice(1, -1)]) ? inner : ''));
+	return ZU.trimInternal(fill(kept));
+}
+```
+
+**Skriv ut dato:** bruker Zoteros `ZU.strToISO` og skriver datoen med månedsnavn. En dato med bare år og måned gir «mai 2005», bare år gir «2005»:
+
+```js
+function formatDate(date, locale) {
+	let iso = ZU.strToISO(date);
+	if (!iso) return date;
+	let [year, month, day] = iso.split('-').map(Number);
+	let months = locale == 'en'
+		? ['January', …, 'December']
+		: ['januar', …, 'desember'];
+	if (!month) return String(year);
+	if (!day) return months[month - 1] + ' ' + year;
+	return locale == 'en' ? months[month - 1] + ' ' + day + ', ' + year : day + '. ' + months[month - 1] + ' ' + year;
+}
+```
+
+**JSON-LD:** går gjennom alle JSON-LD-blokker, følger stien gjennom `@graph` og lister, og returnerer verdiene i den første blokken som har noen, skilt med `; `:
+
+```js
+function getJSONLD(doc, path) {
+	for (let script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+		let data;
+		try {
+			data = JSON.parse(script.textContent);
+		}
+		catch (e) {
+			continue;
+		}
+		let nodes = [].concat(data['@graph'] || data);
+		for (let key of path.split('.')) {
+			nodes = nodes.flatMap(node => (node && typeof node == 'object' ? [].concat(node[key] ?? []) : []));
+		}
+		let values = nodes.filter(v => typeof v == 'string' || typeof v == 'number').map(v => ZU.trimInternal(String(v))).filter(Boolean);
+		if (values.length) return values.join('; ');
+	}
+	return '';
+}
+```
+
+**Tabeller** står øverst i filen, én per navn. Navnet skrives med store bokstaver og `_` (tillatt av `camelcase`-regelen for konstanter). Nøkler har anførselstegn bare når de trenger det. Står en verdi flere ganger, tas bare den første med:
+
+```js
+var DOMSTOLER = {
+	hr: 'Norges Høyesterett',
+	lb: 'Borgarting lagmannsrett',
+	'x-y': 'Eksempel med bindestrek'
+};
+```
+
+To tabeller med samme navn og ulikt innhold får `_2`, `_3` osv.; like tabeller deles.
 
 ## 11. Den innbakte innstillingsblokken
 

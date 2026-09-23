@@ -9,13 +9,18 @@ import {
   DEFAULT_VARIANT,
   EM_TRANSLATOR_ID,
   FILE_KINDS,
+  tableName,
   variantKeys,
   type CreatorMapping,
+  type FieldCondition,
   type FieldMapping,
   type FileAttachment,
+  type NoteMapping,
   type RuleCondition,
+  type TagConfig,
   type Transform,
   type TranslatorSpec,
+  type ValueChain,
   type ValueSource,
 } from './model';
 import { resolveField } from './schema';
@@ -55,10 +60,51 @@ export function invalidPatterns(spec: TranslatorSpec): string[] {
     spec.tags.split,
     ...spec.typeRules.map((r) => ('pattern' in r.condition ? r.condition.pattern : '')),
     ...spec.creators.map((c) => c.split),
-    ...spec.fields.flatMap((f) => f.transforms.map((t) => ('pattern' in t ? t.pattern : ''))),
+    ...spec.fields.map((f) => f.condition?.pattern ?? ''),
+    ...allTransforms(spec).map((t) => ('pattern' in t ? t.pattern : '')),
     ...spec.attachments.files.map((f) => f.urlFilter),
   ];
   return [...new Set(patterns.filter((p) => p && !isValidRegex(p)))];
+}
+
+// --- Walking the spec --------------------------------------------------------------
+
+/** The chains inside a source (template parts), recursively. */
+function nestedChains(source: ValueSource): ValueChain[] {
+  if (source.kind !== 'template') return [];
+  return source.parts.flatMap((p) => [p, ...chainNested(p)]);
+}
+
+function chainNested(c: ValueChain): ValueChain[] {
+  return [c.source, ...c.fallbacks].flatMap(nestedChains);
+}
+
+/** Every value chain in the spec: fields, notes, and template parts inside any source. */
+export function allChains(spec: TranslatorSpec): ValueChain[] {
+  const top: ValueChain[] = [...spec.fields, ...spec.notes];
+  const loose: ValueSource[] = [
+    ...spec.typeRules.flatMap((r) => (r.condition.kind === 'value' ? [r.condition.source] : [])),
+    ...spec.fields.flatMap((f) => (f.condition ? [f.condition.source] : [])),
+    ...spec.creators.filter((c) => c.from === 'value').map((c) => c.value),
+    ...(spec.tags.from === 'value' ? [spec.tags.value] : []),
+  ];
+  return [...top, ...top.flatMap(chainNested), ...loose.flatMap(nestedChains)];
+}
+
+/** Every source in the spec, including fallbacks, conditions and template parts. */
+export function allSources(spec: TranslatorSpec): ValueSource[] {
+  return [
+    ...allChains(spec).flatMap((c) => [c.source, ...c.fallbacks]),
+    ...spec.typeRules.flatMap((r) => (r.condition.kind === 'value' ? [r.condition.source] : [])),
+    ...spec.fields.flatMap((f) => (f.condition ? [f.condition.source] : [])),
+    ...spec.creators.filter((c) => c.from === 'value').map((c) => c.value),
+    ...(spec.tags.from === 'value' ? [spec.tags.value] : []),
+  ];
+}
+
+/** Every transform in the spec. */
+export function allTransforms(spec: TranslatorSpec): Transform[] {
+  return [...allChains(spec).flatMap((c) => c.transforms), ...spec.creators.flatMap((c) => c.transforms), ...spec.tags.transforms];
 }
 
 /** Zotero's `lastUpdated` format: `YYYY-MM-DD HH:MM:SS` (UTC). */
@@ -83,7 +129,14 @@ function elementValueExpr(el: string, attribute: string): string {
   return `ZU.trimInternal(${el}.getAttribute(${q(attribute)}) || '')`;
 }
 
+/** An object key, quoted only when needed (zotero/translators' lint: quote-props as-needed). */
+export function objectKey(key: string): string {
+  return /^[A-Za-z_$][\w$]*$/.test(key) || /^(0|[1-9]\d*)$/.test(key) ? key : q(key);
+}
+
 export function sourceExpr(source: ValueSource): string {
+  // A source without selector, label, path or template (not picked yet) reads nothing
+  if (!hasSource(source)) return "''";
   switch (source.kind) {
     case 'constant':
       return q(source.value);
@@ -91,6 +144,12 @@ export function sourceExpr(source: ValueSource): string {
       return 'url';
     case 'label':
       return `getValueByLabel(doc, ${q(source.label)})`;
+    case 'jsonld':
+      return `getJSONLD(doc, ${q(source.path)})`;
+    case 'template': {
+      const parts = source.parts.map((p) => `${objectKey(p.name)}: ${valueExpr(p)}`);
+      return `fillTemplate(${q(source.template)}, ${parts.length ? `{ ${parts.join(', ')} }` : '{}'})`;
+    }
     case 'selector':
       if (source.all) {
         return `Array.from(doc.querySelectorAll(${q(source.selector)}), el => ${elementValueExpr('el', source.attribute)}).filter(Boolean).join(${q(source.join ?? ', ')})`;
@@ -105,9 +164,14 @@ export function sourceExpr(source: ValueSource): string {
 }
 
 /** The source followed by its fallbacks: `a || b || c`. */
-function sourceChainExpr(m: Pick<FieldMapping, 'source' | 'fallbacks'>): string {
+function sourceChainExpr(m: Pick<ValueChain, 'source' | 'fallbacks'>): string {
   const exprs = [m.source, ...(m.fallbacks ?? [])].map(sourceExpr);
   return exprs.length === 1 ? exprs[0] : exprs.map(paren).join(' || ');
+}
+
+/** A chain as one expression (template parts): transforms that read their input twice repeat it. */
+export function valueExpr(c: ValueChain): string {
+  return c.transforms.reduce(transformExpr, sourceChainExpr(c));
 }
 
 /**
@@ -160,8 +224,15 @@ function transformExpr(expr: string, t: Transform): string {
       return `${q(t.value)} + ${paren(expr)}`;
     case 'suffix':
       return `${paren(expr)} + ${q(t.value)}`;
+    case 'map':
+      return `${tableName(t.name)}[${expr}] || ${t.unmatched === 'empty' ? "''" : paren(expr)}`;
+    case 'formatDate':
+      return `formatDate(${expr}, ${q(t.locale)})`;
   }
 }
+
+/** Transforms that use their input twice; fieldLines() puts non-trivial input in a variable first. */
+const readsTwice = (t: Transform) => t.kind === 'date' || (t.kind === 'map' && t.unmatched !== 'empty');
 
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 
@@ -169,21 +240,28 @@ const IDENT = /^[A-Za-z_$][\w$]*$/;
  * Code lines that assign a mapped field. Uses a local variable when the value
  * needs a guard (EM mode) or a transform that references its input twice.
  */
-export function fieldLines(m: Pick<FieldMapping, 'field' | 'source' | 'fallbacks' | 'transforms'>, guard: boolean): string[] {
+/**
+ * The value of a chain, with transforms that read their input twice given a variable
+ * (`varName`) first. Returns the lines declaring it and the final expression.
+ */
+function chainLines(m: ValueChain, varName: string): { lines: string[]; expr: string; declared: boolean } {
   let expr = sourceChainExpr(m);
   const lines: string[] = [];
-  const varName = /^\w+$/.test(m.field) && !['url', 'doc', 'item', 'variant'].includes(m.field) ? m.field : 'value';
   let declared = false;
-
   for (const t of m.transforms) {
-    if (t.kind === 'date' && !IDENT.test(expr)) {
+    if (readsTwice(t) && !IDENT.test(expr)) {
       lines.push(`${declared ? '' : 'let '}${varName} = ${expr};`);
       declared = true;
       expr = varName;
     }
     expr = transformExpr(expr, t);
   }
+  return { lines, expr, declared };
+}
 
+export function fieldLines(m: Pick<FieldMapping, 'field' | 'source' | 'fallbacks' | 'transforms'>, guard: boolean): string[] {
+  const varName = /^\w+$/.test(m.field) && !['url', 'doc', 'item', 'variant'].includes(m.field) ? m.field : 'value';
+  const { lines, expr, declared } = chainLines(m, varName);
   if (guard && m.source.kind !== 'constant') {
     lines.push(`${declared ? '' : 'let '}${varName} = ${expr};`);
     lines.push(`if (${varName}) item.${m.field} = ${varName};`);
@@ -193,7 +271,21 @@ export function fieldLines(m: Pick<FieldMapping, 'field' | 'source' | 'fallbacks
   return lines;
 }
 
-export function creatorLines(c: Pick<CreatorMapping, 'creatorType' | 'selector' | 'attribute' | 'split' | 'nameFormat'>): string[] {
+/** `if (/re/i.test(<source>)) {…}` around the lines of a conditional field. */
+export function conditionLines(c: FieldCondition, lines: string[]): string[] {
+  const test = `${re(c.pattern, 'i')}.test(${sourceExpr(c.source)})`;
+  return [`if (${c.negate ? '!' : ''}${test}) {`, ...indent(lines, 1), '}'];
+}
+
+/** The expression for one name or tag: transforms applied to the (trimmed) value. */
+function listItemExpr(base: string, transforms: Transform[]): string {
+  return transforms.reduce(transformExpr, base);
+}
+
+export function creatorLines(
+  c: Pick<CreatorMapping, 'creatorType' | 'selector' | 'attribute' | 'split' | 'nameFormat'> & Partial<Pick<CreatorMapping, 'from' | 'value' | 'transforms'>>,
+  varName = 'name',
+): string[] {
   const push = (name: string) => {
     switch (c.nameFormat) {
       case 'single':
@@ -204,60 +296,83 @@ export function creatorLines(c: Pick<CreatorMapping, 'creatorType' | 'selector' 
         return `item.creators.push(ZU.cleanAuthor(${name}, ${q(c.creatorType)}));`;
     }
   };
-  const attribute = c.attribute ?? '';
-  const read = `creator.getAttribute(${q(attribute)}) || ''`;
-  const raw = attribute ? `(${read})` : 'creator.textContent';
-  if (c.split) {
+  return listLines({ ...c, varName, loopVar: 'creator', push, splitFlags: 'i' });
+}
+
+/**
+ * The loop shared by creators and tags. Elements: one value per element (or per part after
+ * splitting). One value: the value itself, or its parts after splitting. Transforms are
+ * applied to each name or tag.
+ */
+function listLines(o: {
+  from?: CreatorMapping['from'];
+  selector: string;
+  attribute: string;
+  value?: ValueSource;
+  split: string;
+  transforms?: Transform[];
+  varName: string;
+  loopVar: string;
+  push: (name: string) => string;
+  splitFlags?: string;
+}): string[] {
+  const transforms = o.transforms ?? [];
+  const each = (base: string) => listItemExpr(base, transforms);
+  if (o.from === 'value' && o.value) {
+    const value = sourceExpr(o.value);
+    if (o.split) {
+      return [
+        `for (let name of ${paren(value)}.split(${re(o.split, o.splitFlags)})) {`,
+        `${T}name = ${each('ZU.trimInternal(name)')};`,
+        `${T}if (name) ${o.push('name')}`,
+        `}`,
+      ];
+    }
+    return [`let ${o.varName} = ${each(value)};`, `if (${o.varName}) ${o.push(o.varName)}`];
+  }
+  const el = o.loopVar;
+  const read = `${el}.getAttribute(${q(o.attribute)}) || ''`;
+  const raw = o.attribute ? `(${read})` : `${el}.textContent`;
+  if (o.split) {
     return [
-      `for (let creator of doc.querySelectorAll(${q(c.selector)})) {`,
-      `${T}for (let name of ${raw}.split(${re(c.split, 'i')})) {`,
-      `${T}${T}name = ZU.trimInternal(name);`,
-      `${T}${T}if (name) ${push('name')}`,
+      `for (let ${el} of doc.querySelectorAll(${q(o.selector)})) {`,
+      `${T}for (let name of ${raw}.split(${re(o.split, o.splitFlags)})) {`,
+      `${T}${T}name = ${each('ZU.trimInternal(name)')};`,
+      `${T}${T}if (name) ${o.push('name')}`,
       `${T}}`,
       `}`,
     ];
   }
-  if (attribute) {
+  if (o.attribute || transforms.length) {
     return [
-      `for (let creator of doc.querySelectorAll(${q(c.selector)})) {`,
-      `${T}let name = ZU.trimInternal(${read});`,
-      `${T}if (name) ${push('name')}`,
+      `for (let ${el} of doc.querySelectorAll(${q(o.selector)})) {`,
+      `${T}let name = ${each(`ZU.trimInternal(${o.attribute ? read : `${el}.textContent`})`)};`,
+      `${T}if (name) ${o.push('name')}`,
       `}`,
     ];
   }
   return [
-    `for (let creator of doc.querySelectorAll(${q(c.selector)})) {`,
-    `${T}${push('ZU.trimInternal(creator.textContent)')}`,
+    `for (let ${el} of doc.querySelectorAll(${q(o.selector)})) {`,
+    `${T}${o.push(`ZU.trimInternal(${el}.textContent)`)}`,
     `}`,
   ];
 }
 
-export function tagLines(tags: TranslatorSpec['tags']): string[] {
-  const read = `tag.getAttribute(${q(tags.attribute)}) || ''`;
-  const raw = tags.attribute ? `(${read})` : 'tag.textContent';
-  if (tags.split) {
-    return [
-      `for (let tag of doc.querySelectorAll(${q(tags.selector)})) {`,
-      `${T}for (let name of ${raw}.split(${re(tags.split)})) {`,
-      `${T}${T}name = ZU.trimInternal(name);`,
-      `${T}${T}if (name) item.tags.push(name);`,
-      `${T}}`,
-      `}`,
-    ];
-  }
-  if (tags.attribute) {
-    return [
-      `for (let tag of doc.querySelectorAll(${q(tags.selector)})) {`,
-      `${T}let name = ZU.trimInternal(${read});`,
-      `${T}if (name) item.tags.push(name);`,
-      `}`,
-    ];
-  }
-  return [
-    `for (let tag of doc.querySelectorAll(${q(tags.selector)})) {`,
-    `${T}item.tags.push(ZU.trimInternal(tag.textContent));`,
-    `}`,
-  ];
+export function tagLines(tags: Pick<TagConfig, 'selector' | 'attribute' | 'split'> & Partial<Pick<TagConfig, 'from' | 'value' | 'transforms'>>): string[] {
+  return listLines({ ...tags, varName: 'tag', loopVar: 'tag', push: (name) => `item.tags.push(${name});` });
+}
+
+/** `item.notes.push({ note: '<h2>Title</h2><p>' + … + '</p>' })`, escaped with ZU.htmlSpecialChars. */
+export function noteLines(n: Pick<NoteMapping, 'title' | 'source' | 'fallbacks' | 'transforms'>, varName = 'note'): string[] {
+  const { lines, expr, declared } = chainLines(n, varName);
+  lines.push(`${declared ? '' : 'let '}${varName} = ${expr};`);
+  const heading = n.title ? `<h2>${htmlEscape(n.title)}</h2>` : '';
+  lines.push(`if (${varName}) item.notes.push({ note: ${q(`${heading}<p>`)} + ZU.htmlSpecialChars(${varName}).replace(/\\n/g, '<br>') + '</p>' });`);
+  return lines;
+}
+
+export function htmlEscape(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 export function fileLines(f: FileAttachment): string[] {
@@ -291,7 +406,7 @@ export function fileLines(f: FileAttachment): string[] {
 
 function indent(lines: string[], depth: number): string[] {
   const pad = T.repeat(depth);
-  return lines.map((l) => (l ? pad + l : l));
+  return lines.map((l) => l.split('\n').map((x) => (x ? pad + x : x)).join('\n'));
 }
 
 // --- Variants (type rules) ----------------------------------------------------
@@ -369,6 +484,37 @@ function variantFunctions(spec: TranslatorSpec): string[] {
 
 // --- Item body ------------------------------------------------------------------
 
+const camel = (s: string) => s.replace(/[^A-Za-z0-9]+(.)?/g, (_, c: string | undefined) => (c ? c.toUpperCase() : '')) || 'value';
+
+/** A source that has something to read (an empty selector or label is not generated). */
+export function hasSource(s: ValueSource): boolean {
+  switch (s.kind) {
+    case 'selector':
+      return !!s.selector;
+    case 'label':
+      return !!s.label;
+    case 'jsonld':
+      return !!s.path;
+    case 'template':
+      return !!s.template;
+    default:
+      return true;
+  }
+}
+
+/**
+ * A chain without the sources that read nothing; the first source that does becomes the main
+ * one. null when nothing is left (a field that has not been picked yet is left out).
+ */
+export function effectiveChain<C extends ValueChain>(c: C): Pick<C, 'source' | 'fallbacks'> | null {
+  const [source, ...fallbacks] = [c.source, ...c.fallbacks].filter(hasSource);
+  return source ? { source, fallbacks } : null;
+}
+
+export function hasListSource(c: { from?: CreatorMapping['from']; selector: string; value?: ValueSource }): boolean {
+  return c.from === 'value' ? !!c.value && hasSource(c.value) : !!c.selector;
+}
+
 const URL_MAPPING: FieldMapping = { id: '__url', field: 'url', source: { kind: 'url' }, fallbacks: [], transforms: [], rules: [] };
 
 /** The body lines shared by the EM handler and the plain scrape function. */
@@ -380,7 +526,10 @@ function itemLines(spec: TranslatorSpec, em: boolean): string[] {
   // Fields. Per variant, the first mapping of a (resolved) field wins, like in the preview.
   // Without EM, `item.url = url` is added wherever url isn't mapped.
   const claimed = new Map(all.map((v) => [v.key, new Set<string>()]));
-  for (const m of em ? spec.fields : [...spec.fields, URL_MAPPING]) {
+  for (const field of em ? spec.fields : [...spec.fields, URL_MAPPING]) {
+    const chain = effectiveChain(field);
+    if (!chain) continue;
+    const m = { ...field, ...chain };
     const groups = new Map<string, string[]>();
     for (const v of all) {
       if (!appliesTo(m.rules, v)) continue;
@@ -390,16 +539,32 @@ function itemLines(spec: TranslatorSpec, em: boolean): string[] {
       if (!groups.has(name)) groups.set(name, []);
       groups.get(name)!.push(v.key);
     }
-    for (const [name, keys] of groups) body.add(keys, fieldLines({ ...m, field: name }, em));
+    for (const [name, keys] of groups) {
+      const lines = fieldLines({ ...m, field: name }, em);
+      body.add(keys, m.condition ? conditionLines(m.condition, lines) : lines);
+    }
   }
 
-  const creators = spec.creators.filter((c) => c.selector);
+  const creators = spec.creators.filter(hasListSource);
   if (creators.length && em) body.add([...new Set(creators.flatMap((c) => keysFor(c.rules)))], ['item.creators = [];']);
-  for (const c of creators) body.add(keysFor(c.rules), creatorLines(c));
+  const used = new Map<string, number>();
+  const uniqueName = (base: string) => {
+    const n = (used.get(base) ?? 0) + 1;
+    used.set(base, n);
+    return n === 1 ? base : `${base}${n}`;
+  };
+  for (const c of creators) {
+    const varName = c.from === 'value' && !c.split ? uniqueName(`${camel(c.creatorType)}Name`) : 'name';
+    body.add(keysFor(c.rules), creatorLines(c, varName));
+  }
 
-  if (spec.tags.selector) {
+  if (hasListSource(spec.tags)) {
     if (em) body.add(null, ['item.tags = [];']);
     body.add(null, tagLines(spec.tags));
+  }
+
+  for (const n of spec.notes.filter((x) => hasSource(x.source))) {
+    body.add(keysFor(n.rules), noteLines(n, uniqueName('note')));
   }
 
   const { snapshot } = spec.attachments;
@@ -466,7 +631,11 @@ function detectFunction(spec: TranslatorSpec): string[] {
     : mayFail
       ? ['let variant = getVariant(doc, url);', 'if (variant) {', `${T}return ITEM_TYPES[variant];`, '}']
       : ['return ITEM_TYPES[getVariant(doc, url)];'];
-  const lines = ['function detectWeb(doc, url) {'];
+  // Unused parameters must start with _ (zotero/translators' lint)
+  const usesDoc = !!spec.detection.selector || !!multiple || rules;
+  const usesUrl = !!spec.detection.urlPattern || rules;
+  // (ESLint's "after-used": an unused doc is fine when url is used)
+  const lines = [`function detectWeb(${usesDoc || usesUrl ? 'doc' : '_doc'}, ${usesUrl ? 'url' : '_url'}) {`];
 
   if (conds.length) {
     lines.push(`${T}if (${conds.join(' && ')}) {`, ...indent(typeReturn, 2), `${T}}`);
@@ -548,11 +717,97 @@ export const TEXT_WITHOUT_HELPER = [
   '}',
 ];
 
-function allSources(spec: TranslatorSpec): ValueSource[] {
-  return [
-    ...spec.fields.flatMap((f) => [f.source, ...(f.fallbacks ?? [])]),
-    ...spec.typeRules.flatMap((r) => (r.condition.kind === 'value' ? [r.condition.source] : [])),
-  ];
+/** Helper emitted when a template is used; mirrored by `fillTemplate` in evaluate.ts. */
+export const TEMPLATE_HELPER = [
+  'function fillTemplate(template, values) {',
+  `${T}let fill = text => text.replace(/\\{(\\w+)\\}/g, (_, name) => values[name] || '');`,
+  `${T}// Optional parts in [ ] are left out when one of their values is empty`,
+  `${T}let kept = template.replace(/\\[([^\\]]*)\\]/g, (_, inner) => ((inner.match(/\\{\\w+\\}/g) || []).every(part => values[part.slice(1, -1)]) ? inner : ''));`,
+  `${T}return ZU.trimInternal(fill(kept));`,
+  '}',
+];
+
+/** Helper emitted when a date is written out; mirrored by `formatDate` in evaluate.ts. */
+export const FORMAT_DATE_HELPER = [
+  'function formatDate(date, locale) {',
+  `${T}let iso = ZU.strToISO(date);`,
+  `${T}if (!iso) return date;`,
+  `${T}let [year, month, day] = iso.split('-').map(Number);`,
+  `${T}let months = locale == 'en'`,
+  `${T}${T}? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']`,
+  `${T}${T}: ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];`,
+  `${T}if (!month) return String(year);`,
+  `${T}if (!day) return months[month - 1] + ' ' + year;`,
+  `${T}return locale == 'en' ? months[month - 1] + ' ' + day + ', ' + year : day + '. ' + months[month - 1] + ' ' + year;`,
+  '}',
+];
+
+/** Helper emitted when JSON-LD is read; mirrored by `valueFromJsonLd` in evaluate.ts. */
+export const JSONLD_HELPER = [
+  'function getJSONLD(doc, path) {',
+  `${T}for (let script of doc.querySelectorAll('script[type="application/ld+json"]')) {`,
+  `${T}${T}let data;`,
+  `${T}${T}try {`,
+  `${T}${T}${T}data = JSON.parse(script.textContent);`,
+  `${T}${T}}`,
+  `${T}${T}catch (e) {`,
+  `${T}${T}${T}continue;`,
+  `${T}${T}}`,
+  `${T}${T}let nodes = [].concat(data['@graph'] || data);`,
+  `${T}${T}for (let key of path.split('.')) {`,
+  `${T}${T}${T}nodes = nodes.flatMap(node => (node && typeof node == 'object' ? [].concat(node[key] ?? []) : []));`,
+  `${T}${T}}`,
+  `${T}${T}let values = nodes.filter(v => typeof v == 'string' || typeof v == 'number').map(v => ZU.trimInternal(String(v))).filter(Boolean);`,
+  `${T}${T}if (values.length) return values.join('; ');`,
+  `${T}}`,
+  `${T}return '';`,
+  '}',
+];
+
+export function usesTemplate(spec: TranslatorSpec): boolean {
+  return allSources(spec).some((s) => s.kind === 'template');
+}
+
+export function usesJsonLd(spec: TranslatorSpec): boolean {
+  return allSources(spec).some((s) => s.kind === 'jsonld');
+}
+
+export function usesFormatDate(spec: TranslatorSpec): boolean {
+  return allTransforms(spec).some((t) => t.kind === 'formatDate');
+}
+
+/**
+ * Gives every lookup table a unique, valid name in place: `Domstoler` → `DOMSTOLER`; a second,
+ * different table with the same name becomes `DOMSTOLER_2`. Identical tables share a name.
+ */
+export function resolveTables(spec: TranslatorSpec): { name: string; entries: [string, string][] }[] {
+  const tables: { name: string; entries: [string, string][]; key: string }[] = [];
+  for (const t of allTransforms(spec)) {
+    if (t.kind !== 'map') continue;
+    const entries = dedupeEntries(t.entries);
+    const key = JSON.stringify(entries);
+    const base = tableName(t.name);
+    let name = base;
+    for (let i = 2; ; i++) {
+      const existing = tables.find((x) => x.name === name);
+      if (!existing || existing.key === key) break;
+      name = `${base}_${i}`;
+    }
+    t.name = name;
+    if (!tables.some((x) => x.name === name)) tables.push({ name, entries, key });
+  }
+  return tables.map(({ name, entries }) => ({ name, entries }));
+}
+
+/** The first entry for a key wins, like the lookup in evaluate.ts (and duplicate keys fail lint). */
+export function dedupeEntries(entries: [string, string][]): [string, string][] {
+  const seen = new Set<string>();
+  return entries.filter(([k]) => !seen.has(k) && !!seen.add(k));
+}
+
+function tableDeclaration(t: { name: string; entries: [string, string][] }): string[] {
+  if (!t.entries.length) return [`var ${t.name} = {};`];
+  return [`var ${t.name} = {`, t.entries.map(([k, v]) => `${T}${objectKey(k)}: ${q(v)}`).join(',\n'), '};'];
 }
 
 export function usesLabelSource(spec: TranslatorSpec): boolean {
@@ -637,11 +892,15 @@ export interface GenerateOptions {
   now?: Date;
 }
 
-export function generateTranslator(spec: TranslatorSpec, opts: GenerateOptions = {}): string {
+export function generateTranslator(input: TranslatorSpec, opts: GenerateOptions = {}): string {
   const now = opts.now ?? new Date();
+  // Table names are resolved on a copy, so the settings keep what the user typed
+  const spec = structuredClone(input);
+  const tables = resolveTables(spec);
   const multiple = spec.multiple.enabled && !!spec.multiple.rowSelector;
 
   const blocks = [
+    ...(tables.length ? [tables.flatMap((t, i) => [...(i ? [''] : []), ...tableDeclaration(t)])] : []),
     ...(spec.typeRules.length ? [variantFunctions(spec)] : []),
     detectFunction(spec),
     ...(multiple ? [searchResultsFunction(spec.multiple.rowSelector)] : []),
@@ -649,6 +908,9 @@ export function generateTranslator(spec: TranslatorSpec, opts: GenerateOptions =
     scrapeFunction(spec),
     ...(usesLabelSource(spec) ? [LABEL_HELPER] : []),
     ...(usesTextWithout(spec) ? [TEXT_WITHOUT_HELPER] : []),
+    ...(usesTemplate(spec) ? [TEMPLATE_HELPER] : []),
+    ...(usesFormatDate(spec) ? [FORMAT_DATE_HELPER] : []),
+    ...(usesJsonLd(spec) ? [JSONLD_HELPER] : []),
   ];
 
   return [

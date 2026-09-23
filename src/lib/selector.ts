@@ -201,6 +201,38 @@ export function metaTags(doc: Document): MetaTag[] {
   return out;
 }
 
+export interface JsonLdValue {
+  path: string;
+  value: string;
+}
+
+/**
+ * Paths in the page's JSON-LD with an example value, e.g. `author.name` → `Ellen Anne Sara`,
+ * following the same rules as getJSONLD() in generated code (@graph, arrays).
+ */
+export function jsonLdPaths(doc: Document, limit = 80): JsonLdValue[] {
+  const out = new Map<string, string>();
+  const walk = (v: unknown, path: string, depth: number) => {
+    if (out.size >= limit || depth > 5 || v == null) return;
+    if (Array.isArray(v)) {
+      for (const x of v) walk(x, path, depth);
+    } else if (typeof v === 'object') {
+      for (const [k, x] of Object.entries(v as object)) if (!k.startsWith('@')) walk(x, path ? `${path}.${k}` : k, depth + 1);
+    } else if ((typeof v === 'string' || typeof v === 'number') && path && !out.has(path)) {
+      out.set(path, String(v).replace(/\s+/g, ' ').trim().slice(0, 80));
+    }
+  };
+  for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      const data = JSON.parse(script.textContent ?? '');
+      for (const node of ([] as unknown[]).concat(data?.['@graph'] || data)) walk(node, '', 0);
+    } catch {
+      /* invalid JSON-LD is skipped, like in the generated code */
+    }
+  }
+  return [...out].map(([path, value]) => ({ path, value }));
+}
+
 /** Keys Embedded Metadata understands; used to hint whether EM is a good base. */
 export function looksLikeEMSource(tags: MetaTag[]): boolean {
   return tags.some((t) => /^(citation_|dc\.|dcterms\.|prism\.|eprints\.|bepress_citation_)/i.test(t.key));

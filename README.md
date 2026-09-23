@@ -32,11 +32,15 @@ Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
   Felt, personer og vedlegg kan begrenses til bestemte typer, og feltnavn oversettes per type.
 - **Alle elementtyper og felt fra Zoteros skjema**, med norske eller engelske navn.
 - **Kilder:** elementer (tekst eller attributt, første eller alle treff, med elementer som
-  ignoreres), metatagger, etiketter i faktabokser («Dato: …»), faste verdier og sidens adresse,
-  med reservekilder når en verdi mangler. Embedded Metadata kan brukes som grunnlag.
-- **Opprydding:** hent ut med regex, erstatt, dato → ISO (`ZU.strToISO`), rens DOI/ISBN/ISSN,
-  Title Case, prefiks/suffiks.
-- **Personer og emneord** fra elementer eller metatagger, med deling på skilletegn.
+  ignoreres), metatagger, etiketter i faktabokser («Dato: …»), JSON-LD (schema.org), faste
+  verdier og sidens adresse, med reservekilder når en verdi mangler. **Maler** setter sammen
+  flere verdier, f.eks. «Lov {dato} [nr. {nr}] {tittel}». Embedded Metadata kan brukes som grunnlag.
+- **Opprydding:** hent ut med regex, erstatt, dato → ISO (`ZU.strToISO`), skriv ut dato
+  («20. mai 2005»), slå opp i tabell (`hr` → «Norges Høyesterett»), rens DOI/ISBN/ISSN,
+  Title Case, prefiks/suffiks. Felt kan settes **bare når** en verdi passer med et mønster.
+- **Personer og emneord** fra elementer, metatagger eller én verdi (etikett, mal, JSON-LD …),
+  med deling på skilletegn og opprydding av hvert navn.
+- **Notater**, f.eks. henvisningene i en dom.
 - **Flere vedlegg:** PDF, Word, Excel, EPUB, andre filer eller bare lenker, med adressefilter,
   titler fra lenketeksten og uten duplikater.
 - **Gjenkjenning** med URL-mønster og/eller element, og liste-/søkesider

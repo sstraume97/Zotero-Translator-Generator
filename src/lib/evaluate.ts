@@ -4,8 +4,21 @@
 // Runs a TranslatorSpec against a live document to preview the item that the
 // generated translator would produce. Mirrors the semantics of generator.ts.
 
-import { appliesTo, variantsOf, type Variant } from './generator';
-import { DEFAULT_VARIANT, FILE_KINDS, type FieldMapping, type FileAttachment, type RuleCondition, type Transform, type TranslatorSpec, type ValueSource } from './model';
+import { appliesTo, dedupeEntries, effectiveChain, hasListSource, hasSource, htmlEscape, variantsOf, type Variant } from './generator';
+import {
+  DEFAULT_VARIANT,
+  FILE_KINDS,
+  type CreatorMapping,
+  type FieldCondition,
+  type FieldMapping,
+  type FileAttachment,
+  type RuleCondition,
+  type TagConfig,
+  type Transform,
+  type TranslatorSpec,
+  type ValueChain,
+  type ValueSource,
+} from './model';
 import { resolveField } from './schema';
 import * as ZU from './zu';
 
@@ -34,6 +47,8 @@ export interface FieldResult {
   matches: number | null;
   /** The field does not apply to the page's variant (type rule). */
   inactive?: boolean;
+  /** The field's condition is not met on this page, so it is not set. */
+  skipped?: boolean;
   error?: string;
 }
 
@@ -47,6 +62,8 @@ export interface Evaluation {
   tagMatches: number;
   /** Attachments found per file row. */
   fileMatches: Record<string, { url: string; title: string }[]>;
+  /** Text of each note (before HTML), by note id. */
+  notes: Record<string, string>;
   searchResults: { url: string; title: string }[];
 }
 
@@ -82,10 +99,64 @@ export function valueByLabel(doc: Document, label: string): string {
   return '';
 }
 
+/** Mirrors TEMPLATE_HELPER in generator.ts. */
+export function fillTemplate(template: string, values: Record<string, string>): string {
+  const fill = (text: string) => text.replace(/\{(\w+)\}/g, (_, name: string) => values[name] || '');
+  const kept = template.replace(/\[([^\]]*)\]/g, (_, inner: string) =>
+    (inner.match(/\{\w+\}/g) || []).every((part) => values[part.slice(1, -1)]) ? inner : '',
+  );
+  return ZU.trimInternal(fill(kept));
+}
+
+const MONTHS: Record<'nb' | 'en', string[]> = {
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  nb: ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'],
+};
+
+/** Mirrors FORMAT_DATE_HELPER in generator.ts. */
+export function formatDate(date: string, locale: 'nb' | 'en'): string {
+  const iso = ZU.strToISO(date);
+  if (!iso) return date;
+  const [year, month, day] = iso.split('-').map(Number);
+  const months = MONTHS[locale === 'en' ? 'en' : 'nb'];
+  if (!month) return String(year);
+  if (!day) return `${months[month - 1]} ${year}`;
+  return locale === 'en' ? `${months[month - 1]} ${day}, ${year}` : `${day}. ${months[month - 1]} ${year}`;
+}
+
+/** Mirrors JSONLD_HELPER in generator.ts. */
+export function valueFromJsonLd(doc: Document, path: string): string {
+  for (const script of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    let data: any;
+    try {
+      data = JSON.parse(script.textContent ?? '');
+    } catch {
+      continue;
+    }
+    let nodes: any[] = [].concat(data?.['@graph'] || data);
+    for (const key of path.split('.')) {
+      nodes = nodes.flatMap((node) => (node && typeof node == 'object' ? [].concat(node[key] ?? []) : []));
+    }
+    const values = nodes
+      .filter((v) => typeof v == 'string' || typeof v == 'number')
+      .map((v) => ZU.trimInternal(String(v)))
+      .filter(Boolean);
+    if (values.length) return values.join('; ');
+  }
+  return '';
+}
+
 export function readSource(doc: Document, url: string, source: ValueSource): { value: string; matches: number | null } {
   switch (source.kind) {
     case 'constant':
       return { value: source.value, matches: null };
+    case 'jsonld':
+      return { value: valueFromJsonLd(doc, source.path), matches: null };
+    case 'template': {
+      const values: Record<string, string> = {};
+      for (const p of source.parts) values[p.name] = evaluateChain(doc, url, p);
+      return { value: fillTemplate(source.template, values), matches: null };
+    }
     case 'url':
       return { value: url, matches: null };
     case 'label':
@@ -135,19 +206,86 @@ export function applyTransform(value: string, t: Transform): string {
       return t.value + value;
     case 'suffix':
       return value + t.value;
+    case 'map': {
+      const table = new Map(dedupeEntries(t.entries));
+      return table.get(value) || (t.unmatched === 'empty' ? '' : value);
+    }
+    case 'formatDate':
+      return formatDate(value, t.locale);
   }
+}
+
+/** The value of a source with its fallbacks and transforms. */
+export function evaluateChain(doc: Document, url: string, c: ValueChain): string {
+  const chain = effectiveChain(c);
+  if (!chain) return c.transforms.reduce(applyTransform, '');
+  let value = readSource(doc, url, chain.source).value;
+  for (const fb of chain.fallbacks) {
+    if (value) break;
+    value = readSource(doc, url, fb).value;
+  }
+  for (const t of c.transforms) value = applyTransform(value, t);
+  return value;
+}
+
+export function fieldConditionMet(doc: Document, url: string, c: FieldCondition): boolean {
+  let ok = false;
+  try {
+    ok = new RegExp(c.pattern, 'i').test(readSource(doc, url, c.source).value);
+  } catch {
+    ok = false;
+  }
+  return c.negate ? !ok : ok;
+}
+
+/**
+ * Names or tags from elements or from one value, split and cleaned up; mirrors listLines()
+ * in generator.ts. `splitFlags` is 'i' for creators.
+ */
+export function listValues(
+  doc: Document,
+  url: string,
+  c: Pick<CreatorMapping, 'selector' | 'attribute' | 'split' | 'transforms'> & { from?: TagConfig['from']; value?: ValueSource },
+  splitFlags = '',
+): { values: string[]; matches: number | null } {
+  let splitRe: RegExp | null = null;
+  try {
+    splitRe = c.split ? new RegExp(c.split, splitFlags) : null;
+  } catch {
+    /* invalid regex: treat as no split */
+  }
+  const clean = (raw: string) => {
+    let v = ZU.trimInternal(raw ?? '');
+    for (const t of c.transforms ?? []) v = applyTransform(v, t);
+    return v;
+  };
+  const values: string[] = [];
+  if (c.from === 'value' && c.value) {
+    const raw = readSource(doc, url, c.value).value;
+    if (splitRe) for (const part of raw.split(splitRe)) values.push(clean(part));
+    else {
+      // Without splitting, the value itself is cleaned up (it is already read and trimmed)
+      let v = raw;
+      for (const t of c.transforms ?? []) v = applyTransform(v, t);
+      values.push(v);
+    }
+    return { values: values.filter(Boolean), matches: null };
+  }
+  const els = safeQueryAll(doc, c.selector);
+  for (const el of els) {
+    const raw = c.attribute ? (el.getAttribute(c.attribute) ?? '') : (el.textContent ?? '');
+    for (const part of splitRe ? raw.split(splitRe) : [raw]) values.push(clean(part));
+  }
+  return { values: values.filter(Boolean), matches: els.length };
 }
 
 export function evaluateField(doc: Document, url: string, m: FieldMapping): FieldResult {
   try {
-    let first = readSource(doc, url, m.source);
-    let value = first.value;
-    for (const fb of m.fallbacks ?? []) {
-      if (value) break;
-      value = readSource(doc, url, fb).value;
-    }
-    for (const t of m.transforms) value = applyTransform(value, t);
-    return { id: m.id, field: m.field, value, matches: first.matches };
+    const first = readSource(doc, url, m.source);
+    const value = evaluateChain(doc, url, m);
+    const r: FieldResult = { id: m.id, field: m.field, value, matches: first.matches };
+    if (m.condition && !fieldConditionMet(doc, url, m.condition)) r.skipped = true;
+    return r;
   } catch (e) {
     return { id: m.id, field: m.field, value: '', matches: null, error: String((e as Error).message ?? e) };
   }
@@ -251,51 +389,42 @@ export function evaluate(spec: TranslatorSpec, doc: Document, url: string): Eval
   const claimed = new Set<string>();
   spec.fields.forEach((m, i) => {
     const r = fields[i];
-    if (r.inactive) return;
+    // Fields without any source are left out of the code, so they don't claim the field either
+    if (r.inactive || !effectiveChain(m)) return;
     const name = resolveField(itemType, m.field);
     if (!name || claimed.has(name)) return;
     claimed.add(name);
-    if (r.value) item[name] = r.value;
+    if (r.value && !r.skipped) item[name] = r.value;
   });
   if (!spec.useEM && !claimed.has('url') && resolveField(itemType, 'url')) item.url = url;
 
   const creatorMatches: Record<string, number> = {};
   for (const c of spec.creators) {
-    if (!c.selector) continue;
-    const els = safeQueryAll(doc, c.selector);
-    creatorMatches[c.id] = els.length;
+    if (!hasListSource(c)) continue;
+    const { values, matches } = listValues(doc, url, c, 'i');
+    if (matches !== null) creatorMatches[c.id] = matches;
     if (!appliesTo(c.rules, v)) continue;
-    let splitRe: RegExp | null = null;
-    try {
-      splitRe = c.split ? new RegExp(c.split, 'i') : null;
-    } catch {
-      /* invalid regex: treat as no split */
-    }
-    for (const el of els) {
-      const raw = c.attribute ? (el.getAttribute(c.attribute) ?? '') : (el.textContent ?? '');
-      const names = splitRe ? raw.split(splitRe) : [raw];
-      for (let name of names) {
-        name = ZU.trimInternal(name ?? '');
-        if (!name) continue;
-        if (c.nameFormat === 'single') item.creators.push({ lastName: name, creatorType: c.creatorType, fieldMode: 1 });
-        else item.creators.push(ZU.cleanAuthor(name, c.creatorType, c.nameFormat === 'lastFirst'));
-      }
+    for (const name of values) {
+      if (c.nameFormat === 'single') item.creators.push({ lastName: name, creatorType: c.creatorType, fieldMode: 1 });
+      else item.creators.push(ZU.cleanAuthor(name, c.creatorType, c.nameFormat === 'lastFirst'));
     }
   }
 
-  const tagEls = spec.tags.selector ? safeQueryAll(doc, spec.tags.selector) : [];
-  let tagSplit: RegExp | null = null;
-  try {
-    tagSplit = spec.tags.split ? new RegExp(spec.tags.split) : null;
-  } catch {
-    /* invalid regex */
+  let tagMatches = 0;
+  if (hasListSource(spec.tags)) {
+    const { values, matches } = listValues(doc, url, spec.tags);
+    tagMatches = matches ?? values.length;
+    for (const tag of values) item.tags.push({ tag });
   }
-  for (const el of tagEls) {
-    const raw = spec.tags.attribute ? (el.getAttribute(spec.tags.attribute) ?? '') : (el.textContent ?? '');
-    for (const part of tagSplit ? raw.split(tagSplit) : [raw]) {
-      const tag = ZU.trimInternal(part ?? '');
-      if (tag) item.tags.push({ tag });
-    }
+
+  const notes: Record<string, string> = {};
+  for (const n of spec.notes) {
+    if (!hasSource(n.source)) continue;
+    const text = evaluateChain(doc, url, n);
+    notes[n.id] = text;
+    if (!text || !appliesTo(n.rules, v)) continue;
+    const heading = n.title ? `<h2>${htmlEscape(n.title)}</h2>` : '';
+    item.notes.push({ note: `${heading}<p>${ZU.htmlSpecialChars(text).replace(/\n/g, '<br>')}</p>` });
   }
 
   if (spec.attachments.snapshot) item.attachments.push({ title: 'Snapshot', mimeType: 'text/html' });
@@ -329,8 +458,9 @@ export function evaluate(spec: TranslatorSpec, doc: Document, url: string): Eval
     item,
     fields,
     creatorMatches,
-    tagMatches: tagEls.length,
+    tagMatches,
     fileMatches,
+    notes,
     searchResults: results,
   };
 }

@@ -1,6 +1,6 @@
 # Støtte og veikart
 
-Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.4.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
+Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.5.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
 
 **Tegnforklaring:** ✅ støttet · 🟡 delvis støttet · ❌ ikke støttet · 🔒 bevares uendret i «behold koden»-modus, men kan ikke redigeres i panelet.
 
@@ -51,11 +51,11 @@ Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekke
 | Felt bare for bestemte dokumenttyper | ✅ (0.3.0) |
 | Oppryddinger: regex, erstatt, dato, DOI, ISBN, ISSN, Title Case, prefiks, suffiks | ✅ |
 | `text(doc, sel, index)` (n-te treff) | 🟡 Via selektor med `:nth-of-type`, ikke via indeks |
-| Sette sammen flere verdier i ett felt («Lov {dato} nr. {nr} {tittel}») | ❌ |
-| Oversettelsestabell (kode → navn, f.eks. `hr` → «Norges Høyesterett») | ❌ |
-| Datoformatering (ISO → «20. mai 2005») | ❌ |
-| Betingelser på verdier innenfor en type (sett felt bare hvis …) | ❌ |
-| JSON-LD som direkte kilde | ❌ (leses via Embedded Metadata) |
+| Sette sammen flere verdier i ett felt («Lov {dato} nr. {nr} {tittel}») | ✅ Mal med valgfrie deler (0.5.0) |
+| Oversettelsestabell (kode → navn, f.eks. `hr` → «Norges Høyesterett») | ✅ *Slå opp i tabell* (0.5.0) |
+| Datoformatering (ISO → «20. mai 2005») | ✅ *Skriv ut dato*, norsk og engelsk (0.5.0) |
+| Betingelser på verdier innenfor en type (sett felt bare hvis …) | ✅ *Bare når …* (0.5.0) |
+| JSON-LD som direkte kilde | ✅ Sti med `@graph` og lister (0.5.0) |
 | XPath | ❌ (frarådes også av Zotero) |
 | Verdier fra API (`requestJSON`) eller eksportformater (RIS/BibTeX) | ❌ |
 | `extra` med `Nøkkel: verdi`-linjer | 🟡 Som vanlig tekstfelt med prefiks |
@@ -69,10 +69,10 @@ Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekke
 | Deling av én tekst på skilletegn | ✅ |
 | «Fornavn Etternavn», «Etternavn, Fornavn», organisasjon (`fieldMode: 1`) | ✅ |
 | Personer bare for bestemte dokumenttyper | ✅ (0.3.0) |
-| Personer fra etikett, fra regex i en annen tekst, eller med opprydding (fjerne titler som «Tingrettsdommer») | ❌ |
+| Personer fra etikett, fra regex i en annen tekst, eller med opprydding (fjerne titler som «Tingrettsdommer») | ✅ *Hentes fra: Én verdi* og *Opprydding av hvert navn* (0.5.0) |
 | Emneord fra elementer eller attributter, med deling | ✅ (0.3.0: attributt og deling) |
-| Opprydding av emneord | ❌ |
-| Notater (`item.notes`) | ❌ |
+| Emneord fra én verdi og opprydding av emneord | ✅ (0.5.0) |
+| Notater (`item.notes`) | ✅ Tekst med overskrift og linjeskift (0.5.0); notater med annen HTML-struktur: ❌ |
 | `seeAlso` | ❌ |
 
 ### Vedlegg
@@ -114,37 +114,37 @@ Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekke
 | Åpne fra fil, fra Zotero på maskinen, fra GitHub | ✅ |
 | Nøyaktig gjenåpning av egne filer | ✅ Innbakte innstillinger, migrert fra eldre formater |
 | Gjenkjenne generert kode uten innbakte innstillinger | ✅ Inkludert typeregler og vedleggsløkker |
-| Gjenkjenne håndskrevne translatorer | 🟡 Enkle mønstre; hjelpefunksjoner gjenkjennes ikke |
+| Gjenkjenne håndskrevne translatorer | 🟡 Enkle mønstre; egne hjelpefunksjoner gjenkjennes ikke |
 | Beholde koden og oppdatere hode og tester | ✅ |
 | Forhåndsvisning og testkjøring av den opprinnelige koden | ✅ Med Zoteros motor, også med hjelpefunksjoner (0.4.0, Edge/Chrome) |
 
 ## 2. Tre eksempler: Regjeringen.no, Stortinget og Lovdata
 
-Translatorene Regjeringen.no, Stortinget og Lovdata (Sondre Bogen-Straume, 2026) er skrevet for hånd og bruker flere dokumenttyper og flere vedlegg. De var utgangspunktet for 0.3.0. Oppsett som gjenskaper dem, ligger i [`examples/`](../examples/) og kan åpnes i utvidelsen. De er testet mot testsider med samme struktur og mot de ekte nettstedene (september 2026).
+Translatorene Regjeringen.no, Stortinget og Lovdata (Sondre Bogen-Straume, 2026) er skrevet for hånd og bruker flere dokumenttyper og flere vedlegg. De var utgangspunktet for 0.3.0 (flere typer og vedlegg) og 0.5.0 (maler, tabeller, personer med opprydding, notater). Oppsett som gjenskaper dem, ligger i [`examples/`](../examples/) og kan åpnes i utvidelsen. De er testet mot testsider med samme struktur og mot de ekte nettstedene (september 2026).
 
 ### Regjeringen.no
 
-| Del av translatoren | 0.3.0 |
+| Del av translatoren | Utvidelsen (0.5.0) |
 |---|---|
 | Elementtype fra `DC.Type` via tabell (NOU/proposisjon/melding → bok, rundskriv o.l. → statutt, veiledning o.l. → dokument, ellers nettside) | ✅ Fem typeregler med «verdi passer med» og standardtype Nettside |
 | Reserveklassifisering fra adresse og `h1` | ✅ Mulig med flere regler (URL eller verdi fra `h1`) |
 | Tittel fra `DC.Title` med « - » erstattet, reserve `og:title` | ✅ |
-| `shortTitle`, `series`, `seriesNumber` bare for bestemte typer | ✅ |
+| `shortTitle`, `series`, `seriesNumber` bare for bestemte typer | ✅ `shortTitle` bare når `DC.Title` har undertittel, med *Bare når …* (0.5.0) |
 | `code`/`type` fra `DC.Type` | ✅ |
 | `publisher` fra `DC.Creator`, men ikke verdien «regjeringen.no» | ✅ Opprydding som fjerner verdien |
 | Departementet som institusjonell forfatter for statutter | ✅ |
-| Utvalgets navn hentet med regex fra beskrivelsen som forfatter | ❌ Personer fra regex i annen tekst |
+| Utvalgets navn hentet med regex fra beskrivelsen som forfatter | ✅ Person fra én verdi med *Hent ut (regex)* (0.5.0) |
 | Emneord fra kommaseparert `DC.Subject` | ✅ |
 | Første PDF, alle vedlegg for NOU, første Word og EPUB, titler fra lenketekst | ✅ 11 filer på NOU 2026: 6, som i translatorens testcase |
 | Øyeblikksbilde med tittelen «Regjeringen.no – nettside» | 🟡 Øyeblikksbildet lagres som «Snapshot» |
 
 ### Stortinget
 
-| Del av translatoren | 0.3.0 |
+| Del av translatoren | Utvidelsen (0.5.0) |
 |---|---|
 | Type fra adressen (innstilling/lovanmerkning → lovforslag, lovvedtak → statutt), ellers ikke gjenkjent | ✅ |
 | Referanse «Innst. 452 S (2025–2026)» fra `TITLE` med tankestrek | ✅ Erstatt-opprydding |
-| Sesjon fra `MA.Session` når `TITLE` mangler den | ❌ Sette sammen verdier |
+| Sesjon fra `MA.Session` når `TITLE` mangler den | ✅ Mulig med mal eller reservekilde (0.5.0); eksempelet henter `session` fra `TITLE` |
 | `legislativeBody` avhengig av Stortinget/Odelstinget | ✅ Med egne regler |
 | `url` fra `DC.Identifier`, reserve sidens adresse | ✅ |
 | Komité som institusjonell forfatter, emneord fra gjentatte `DC.Subject` | ✅ |
@@ -154,22 +154,22 @@ Translatorene Regjeringen.no, Stortinget og Lovdata (Sondre Bogen-Straume, 2026)
 
 ### Lovdata
 
-| Del av translatoren | 0.3.0 |
+| Del av translatoren | Utvidelsen (0.5.0) |
 |---|---|
 | Type fra adressen (lov/forskrift → statutt, avgjørelse → sak, ellers nettside) | ✅ |
-| Verdier fra faktaboksen (`Dato`, `Korttittel`, `Departement`) | ✅ Etikettkilde (departement som forfatter: ❌) |
+| Verdier fra faktaboksen (`Dato`, `Korttittel`, `Departement`) | ✅ Etikettkilde, også departementet som forfatter (0.5.0) |
 | Tittel fra `og:title`, reserve `<title>` uten « - Lovdata» | ✅ (`og:title` finnes ikke lenger på lovdata.no) |
-| Full lovtittel «Lov 20. mai 2005 nr. 28 om straff (straffeloven)» | ❌ Sette sammen verdier og formatere dato |
+| Full lovtittel «Lov 20. mai 2005 nr. 28 om straff (straffeloven)» | ✅ Mal, tabell og *Skriv ut dato* (0.5.0); gir samme tittel på lovdata.no |
 | Sammendrag uten «Sist endret» og «Les mer» | ✅ Ignorer elementer |
 | Historikk fra alle endringsavsnitt i `extra` | ✅ Alle treff + prefiks |
-| Domstol fra kode i adressen via tabell | ❌ Oversettelsestabell |
+| Domstol fra kode i adressen via tabell | ✅ *Slå opp i tabell* (0.5.0) |
 | Saksnummer fra adressen | ✅ Sidens URL + regex |
-| Emneord fra tekst før første lenke, delt på punktum | ❌ |
+| Emneord fra tekst før første lenke, delt på punktum | ✅ Én verdi med *Ignorer elementer* `a` (0.5.0) |
 | Parter som institusjonell `counsel` | ✅ |
-| Dommere fra fritekst med titler | ❌ Personer med opprydding |
-| Henvisninger som notat | ❌ Notater |
+| Dommere fra fritekst med titler | ✅ *Del på* komma og «og», og *Opprydding av hvert navn* (0.5.0). Gir fem riktige navn for HR-2021-2580-A, der den håndskrevne `parseJudges` gir ett. |
+| Henvisninger som notat | ✅ Notat med én henvisning per linje (0.5.0) |
 
-**Samlet:** Regjeringen.no kan i praksis gjenskapes fullt ut, Stortinget nesten fullt ut, og Lovdata for lover, men ikke fullt ut for avgjørelser. Det som gjenstår, samler seg i fire funksjoner: sette sammen verdier, oversettelsestabeller, personer med opprydding og notater.
+**Samlet (0.5.0):** Alle tre translatorene kan i praksis gjenskapes med utvidelsen. Det som gjenstår, er smådetaljer: egen tittel på øyeblikksbildet (Regjeringen.no) og «Tilhørende sak» fra en boks uten fast struktur (Stortinget). Eksempelet for Lovdata er kontrollert mot lovdata.no med Zoteros motor, for straffeloven og for HR-2021-2580-A.
 
 **Om de håndskrevne filene:** Alle tre åpnes i «behold koden»-modus fordi de bruker hjelpefunksjoner (`meta()`, `getMeta()`, `classifyDocument()`, `attachFiles()` …) og bestemmer elementtypen i kode. Å kjenne igjen enkle hjelpefunksjoner står i veikartet.
 
@@ -197,18 +197,18 @@ Prioriteringen bygger på hva eksemplene over mangler, og på hva som gir mest k
 | Robusthetssjekk: antall treff for hver selektor på alle testsidene | ✅ Selektortabellen etter testkjøring |
 | Lint i CI mot zotero/translators' ESLint-oppsett for eksemplene | ✅ Jobben `lint-examples` og `npm run lint-examples` |
 
-### 0.5.0: Uttrykkskraft
+### 0.5.0: Uttrykkskraft (utgitt)
 
-| Tiltak | Dekker |
+| Tiltak | Status |
 |---|---|
-| Sette sammen verdier med mal, f.eks. `{Type} {Dato:dato} nr. {Nr} {Tittel}` | Lovdata-tittel, Stortinget-sesjon |
-| Oversettelsestabell som opprydding | Lovdata-domstoler, typenavn |
-| Datoformatering (norsk/engelsk) | Lovdata-tittel |
-| Oppryddinger og regex-kilder for personer og emneord | Utvalg fra beskrivelse, dommere, emneord fra tekst |
-| Personer fra etikett | Lovdata-departement |
-| Notater fra element eller etikett | Lovdata-henvisninger |
-| Betingede felt (bare hvis verdi passer med) | `shortTitle` på Regjeringen.no |
-| JSON-LD (schema.org) som kilde | Nettsteder uten Highwire/Dublin Core |
+| Sette sammen verdier med mal | ✅ `{navn}` og valgfrie deler i `[ … ]`; hver del med egen kilde og opprydding |
+| Oversettelsestabell som opprydding | ✅ *Slå opp i tabell*, med tabellen som konstant øverst i koden |
+| Datoformatering (norsk/engelsk) | ✅ *Skriv ut dato* |
+| Oppryddinger og regex-kilder for personer og emneord | ✅ *Opprydding av hvert navn* og *Hentes fra: Én verdi* |
+| Personer fra etikett | ✅ Via *Én verdi* |
+| Notater fra element eller etikett | ✅ Seksjonen *Notater* |
+| Betingede felt (bare hvis verdi passer med) | ✅ *Bare når …* |
+| JSON-LD (schema.org) som kilde | ✅ Med forslag til stier fra siden |
 
 ### 0.6.0: Redigering av håndskrevne translatorer
 

@@ -6,7 +6,7 @@
 
 import { evaluate } from '@/lib/evaluate';
 import type { ContentToPanel, PageHtml, PageInfo, PanelToContent, PickMode } from '@/lib/messages';
-import { candidates, looksLikeEMSource, metaTags } from '@/lib/selector';
+import { candidates, jsonLdPaths, looksLikeEMSource, metaTags } from '@/lib/selector';
 
 const VALUE_ATTRIBUTES = ['href', 'src', 'content', 'datetime', 'title', 'alt', 'value', 'data-doi', 'data-date', 'aria-label'];
 
@@ -62,6 +62,7 @@ export default defineContentScript({
             meta,
             emFriendly: looksLikeEMSource(meta),
             jsonLd: !!document.querySelector('script[type="application/ld+json"]'),
+            jsonLdPaths: jsonLdPaths(document),
           };
           sendResponse(info);
           return;

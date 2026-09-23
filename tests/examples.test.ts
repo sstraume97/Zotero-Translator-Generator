@@ -58,6 +58,8 @@ describe('Regjeringen.no: type from DC.Type, several attachments', () => {
       date: '2026-05-28',
       language: 'nb',
       tags: [{ tag: 'Arbeidsliv' }, { tag: 'Forskning' }, { tag: 'Kultur' }],
+      // The committee, taken from the description with a regex
+      creators: [{ lastName: 'Innovasjons- og samskapingsutvalget', creatorType: 'author', fieldMode: 1 }],
     });
     expect(item.attachments.map((a: any) => a.title)).toEqual([
       'Snapshot',
@@ -88,6 +90,15 @@ describe('Regjeringen.no: type from DC.Type, several attachments', () => {
     expect(item.attachments.map((a: any) => a.title)).toEqual(['Snapshot', 'Dokumentet som pdf-fil']);
   });
 
+  it('sets shortTitle only when DC.Title has a subtitle', async () => {
+    const doc = loadDoc('regjeringen-nou.html', NOU);
+    doc.querySelector('meta[name="DC.Title"]')!.setAttribute('content', 'NOU 2026: 6');
+    const file = generateTranslator(regjeringenSpec(), { now: NOW });
+    const { items } = await runTranslator(file, doc, NOU);
+    expect(items[0].shortTitle).toBeUndefined();
+    expect(evaluate(regjeringenSpec(), doc, NOU).item.shortTitle).toBeUndefined();
+  });
+
   it('falls back to a webpage for other pages', async () => {
     const { run, item, preview } = await runBoth(regjeringenSpec(), 'regjeringen-aktuelt.html', AKTUELT);
     expect(run.detected).toBe('webpage');
@@ -112,6 +123,7 @@ describe('Stortinget: type from URL, main PDF from a meta tag', () => {
       itemType: 'bill',
       shortTitle: 'Innst. 452 S (2025–2026)',
       code: 'Innst. 452 S (2025–2026)',
+      session: '2025–2026',
       date: '2026-06-15',
       legislativeBody: 'Stortinget',
       url: INNST,
@@ -133,16 +145,18 @@ describe('Stortinget: type from URL, main PDF from a meta tag', () => {
   it('round-trips through the importer', () => expectRoundTrip(stortingetSpec()));
 });
 
-describe('Lovdata: values by label and joined history', () => {
+describe('Lovdata: labels, templates, tables, notes', () => {
   const LOV = 'https://lovdata.no/dokument/NL/lov/2005-05-20-28';
+  const DOM = 'https://lovdata.no/dokument/HRSTR/avgjorelse/hr-2021-2580-a';
 
-  it('reads a fact box by label and joins the amendment history', async () => {
+  it('puts the full title together and reads the fact box by label', async () => {
     const { run, item, preview } = await runBoth(lovdataSpec(), 'lovdata-lov.html', LOV);
     expect(run.detected).toBe('statute');
     expectSameAsPreview(item, preview);
     expect(item).toMatchObject({
       itemType: 'statute',
-      nameOfAct: 'Lov om straff (straffeloven)',
+      nameOfAct: 'Lov 20. mai 2005 nr. 28 om straff (straffeloven)',
+      creators: [{ lastName: 'Justis- og beredskapsdepartementet', creatorType: 'author', fieldMode: 1 }],
       shortTitle: 'Straffeloven',
       codeNumber: 'LOV-2005-05-20-28',
       dateEnacted: '2005-05-20',
@@ -152,16 +166,64 @@ describe('Lovdata: values by label and joined history', () => {
     });
   });
 
-  it('falls back to <title> when og:title is missing (as on lovdata.no today)', async () => {
+  it('leaves out an optional template part when its value is missing', async () => {
     const doc = loadDoc('lovdata-lov.html', LOV);
-    doc.querySelector('meta[property="og:title"]')!.remove();
+    doc.querySelector('dd')!.textContent = 'LOV-2005-05-20';
     const file = generateTranslator(lovdataSpec(), { now: NOW });
     const { items } = await runTranslator(file, doc, LOV);
-    expect(items[0].nameOfAct).toBe('Lov om straff (straffeloven)');
-    expect(evaluate(lovdataSpec(), doc, LOV).item.nameOfAct).toBe('Lov om straff (straffeloven)');
+    expect(items[0].nameOfAct).toBe('Lov 20. mai 2005 om straff (straffeloven)');
+    expect(evaluate(lovdataSpec(), doc, LOV).item.nameOfAct).toBe('Lov 20. mai 2005 om straff (straffeloven)');
+  });
+
+  it('saves a court decision with the court from a table, judges, keywords and a note', async () => {
+    const { run, item, preview } = await runBoth(lovdataSpec(), 'lovdata-dom.html', DOM);
+    expect(run.detected).toBe('case');
+    expectSameAsPreview(item, preview);
+    expect(item).toMatchObject({
+      itemType: 'case',
+      caseName: 'HR-2021-2580-A',
+      court: 'Norges Høyesterett',
+      dateDecided: '2021-12-22',
+      docketNumber: 'HR-2021-2580-A',
+      tags: [{ tag: 'Strafferett' }, { tag: 'Grovt bedrageri' }, { tag: 'Reindrift' }, { tag: 'Tilbakebetalingsvedtak' }],
+    });
+    expect(item.abstractNote).toMatch(/^En reineier var dømt .*\(Rt-sammendrag\)$/);
+    expect(item.creators.filter((c: any) => c.creatorType === 'author').map((c: any) => `${c.firstName} ${c.lastName}`)).toEqual([
+      'Wenche Elizabeth Arntzen',
+      'Erik Thyness',
+      'Borgar Høgetveit Berg',
+      'Knut H. Kallerud',
+      'Hilde Indreberg',
+    ]);
+    expect(item.creators.filter((c: any) => c.creatorType === 'counsel')).toHaveLength(1);
+    expect(item.notes).toHaveLength(1);
+    expect(item.notes[0].note).toMatch(/^<h2>Henvisninger i teksten<\/h2><p>Grunnlova \(nynorsk\) \(1814\) §95, §96<br>Straffeloven \(1902\) §34<br>/);
+  });
+
+  it('keeps an unknown court code (table value not found)', async () => {
+    const url = 'https://lovdata.no/dokument/TRSTR/avgjorelse/tnhed-2021-1234';
+    const doc = loadDoc('lovdata-dom.html', url);
+    const file = generateTranslator(lovdataSpec(), { now: NOW });
+    const { items } = await runTranslator(file, doc, url);
+    expect(items[0].court).toBe('tnhed');
+    expect(evaluate(lovdataSpec(), doc, url).item.court).toBe('tnhed');
   });
 
   it('round-trips through the importer', () => expectRoundTrip(lovdataSpec()));
+});
+
+describe('Lovdata court decision round trip', () => {
+  it('reads tables, templates, formatted dates, value creators and notes back', () => {
+    const file = generateTranslator(lovdataSpec(), { now: NOW });
+    const { spec } = importTranslator(file);
+    expect(spec.notes).toHaveLength(1);
+    expect(spec.notes[0].title).toBe('Henvisninger i teksten');
+    expect(spec.tags.from).toBe('value');
+    const court = spec.fields.find((f) => f.field === 'court')!;
+    expect(court.transforms[1]).toMatchObject({ kind: 'map', name: 'DOMSTOLER', unmatched: 'keep' });
+    const title = spec.fields.find((f) => f.source.kind === 'template')!;
+    expect(title.source.kind === 'template' && title.source.parts.map((p) => p.name)).toEqual(['type', 'dato', 'nr', 'tittel']);
+  });
 });
 
 describe('Embedded Metadata variants', () => {

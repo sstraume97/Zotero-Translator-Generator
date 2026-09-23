@@ -20,7 +20,27 @@ export type ValueSource =
   /** The value next to a label in a fact box, e.g. `<dt>Dato</dt><dd>…</dd>` or `<strong>Dato:</strong> …` */
   | { kind: 'label'; label: string }
   | { kind: 'constant'; value: string }
-  | { kind: 'url' };
+  | { kind: 'url' }
+  /**
+   * Several values put together, e.g. `Lov {dato} [nr. {nr}] {tittel}`. `{name}` is the
+   * value of the part with that name; text in `[…]` is left out when a part in it is empty.
+   */
+  | { kind: 'template'; template: string; parts: TemplatePart[] }
+  /** A value from JSON-LD (schema.org) on the page, e.g. `headline` or `author.name`; several values are joined with `; `. */
+  | { kind: 'jsonld'; path: string };
+
+/** A source with its fallbacks and clean-up: the value of a field, a template part or a note. */
+export interface ValueChain {
+  source: ValueSource;
+  /** Tried in order when the source gives an empty value. */
+  fallbacks: ValueSource[];
+  transforms: Transform[];
+}
+
+export interface TemplatePart extends ValueChain {
+  /** Used as `{name}` in the template; letters, digits and _ (a JavaScript identifier). */
+  name: string;
+}
 
 export type Transform =
   | { kind: 'regex'; pattern: string } // keep first capture group (or whole match)
@@ -31,29 +51,49 @@ export type Transform =
   | { kind: 'issn' } // ZU.cleanISSN
   | { kind: 'titleCase' } // ZU.capitalizeTitle(x, true)
   | { kind: 'prefix'; value: string }
-  | { kind: 'suffix'; value: string };
+  | { kind: 'suffix'; value: string }
+  /**
+   * Looks the value up in a table (`hr` → `Norges Høyesterett`). `name` becomes the name of the
+   * table in the code (UPPER_CASE); values not in the table are kept or give an empty value.
+   */
+  | { kind: 'map'; name: string; entries: [string, string][]; unmatched: 'keep' | 'empty' }
+  /** A date written out: `2005-05-20` → `20. mai 2005` (nb) or `May 20, 2005` (en). */
+  | { kind: 'formatDate'; locale: 'nb' | 'en' };
 
-export interface FieldMapping {
+/** Only set a field when a value on the page matches (or does not match) a pattern, case-insensitively. */
+export interface FieldCondition {
+  source: ValueSource;
+  pattern: string;
+  negate: boolean;
+}
+
+export interface FieldMapping extends ValueChain {
   id: string;
   field: string;
-  source: ValueSource;
-  /** Tried in order when the source gives an empty value. */
-  fallbacks: ValueSource[];
-  transforms: Transform[];
   /** Type rule ids this mapping applies to; empty = all. */
   rules: string[];
+  condition?: FieldCondition;
 }
 
 export type NameFormat = 'firstLast' | 'lastFirst' | 'single';
 
+/** Where names or tags come from: every element a selector matches, or one value (label, meta tag, template …). */
+export type ListFrom = 'elements' | 'value';
+
 export interface CreatorMapping {
   id: string;
   creatorType: string;
+  from: ListFrom;
+  /** from = 'elements' */
   selector: string;
   /** '' = text content, otherwise an attribute such as `content` (meta tags). */
   attribute: string;
-  /** When set, the value of each match is split on this regex source (e.g. `,|\band\b`). */
+  /** from = 'value' */
+  value: ValueSource;
+  /** When set, each value is split on this regex source (e.g. `,|\band\b`). */
   split: string;
+  /** Applied to each name after splitting, e.g. removing a title such as «Dommer». */
+  transforms: Transform[];
   nameFormat: NameFormat;
   rules: string[];
 }
@@ -120,15 +160,27 @@ export interface Attachments {
 }
 
 export interface TagConfig {
+  from: ListFrom;
   selector: string;
   /** '' = text content */
   attribute: string;
+  value: ValueSource;
   /** Split each value on this regex, e.g. `,` for "A, B, C"; empty = no split. */
   split: string;
+  /** Applied to each tag after splitting. */
+  transforms: Transform[];
+}
+
+/** A note on the item, e.g. the references in a court decision. */
+export interface NoteMapping extends ValueChain {
+  id: string;
+  /** Heading of the note (`<h2>`); empty = none. */
+  title: string;
+  rules: string[];
 }
 
 export interface TranslatorSpec {
-  version: 2;
+  version: 3;
   meta: TranslatorMeta;
   /** The item type, or the default type when type rules are used. */
   itemType: string;
@@ -142,6 +194,7 @@ export interface TranslatorSpec {
   fields: FieldMapping[];
   creators: CreatorMapping[];
   tags: TagConfig;
+  notes: NoteMapping[];
   attachments: Attachments;
   multiple: MultipleConfig;
   /** Example pages used for generated test cases. */
@@ -198,7 +251,7 @@ export function labelFromUrl(pageUrl: string): string {
 
 export function newSpec(pageUrl = '', creator = ''): TranslatorSpec {
   return {
-    version: 2,
+    version: 3,
     meta: {
       translatorID: uuid(),
       label: pageUrl ? labelFromUrl(pageUrl) : 'New Translator',
@@ -213,11 +266,63 @@ export function newSpec(pageUrl = '', creator = ''): TranslatorSpec {
     detection: { urlPattern: '', selector: '' },
     fields: [],
     creators: [],
-    tags: { selector: '', attribute: '', split: '' },
+    tags: newTagConfig(),
+    notes: [],
     attachments: { snapshot: true, files: [] },
     multiple: { enabled: false, rowSelector: '' },
     testUrls: pageUrl ? [pageUrl] : [],
   };
+}
+
+export const emptySelector = (): ValueSource => ({ kind: 'selector', selector: '', attribute: '' });
+
+export function newTagConfig(partial: Partial<TagConfig> = {}): TagConfig {
+  return { from: 'elements', selector: '', attribute: '', value: emptySelector(), split: '', transforms: [], ...partial };
+}
+
+export function newCreator(partial: Partial<CreatorMapping> = {}): CreatorMapping {
+  return {
+    id: uid(),
+    creatorType: 'author',
+    from: 'elements',
+    selector: '',
+    attribute: '',
+    value: emptySelector(),
+    split: '',
+    transforms: [],
+    nameFormat: 'firstLast',
+    rules: [],
+    ...partial,
+  };
+}
+
+/** Table names in code: `Domstoler` → `DOMSTOLER`. */
+export function tableName(name: string): string {
+  const n = name
+    .toUpperCase()
+    .replace(/Æ/g, 'AE')
+    .replace(/[ØÖ]/g, 'O')
+    .replace(/[ÅÄ]/g, 'A')
+    .normalize('NFKD')
+    .replace(/[^A-Z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return !n ? 'TABLE' : /^\d/.test(n) ? `T_${n}` : n;
+}
+
+/** Template part names: `{år}` → `ar`; must be JavaScript identifiers. */
+export function partName(name: string): string {
+  const n = name
+    .replace(/æ/gi, 'ae')
+    .replace(/[øö]/gi, 'o')
+    .replace(/[åä]/gi, 'a')
+    .normalize('NFKD')
+    .replace(/[^A-Za-z0-9_]+/g, '');
+  return !n ? 'part' : /^\d/.test(n) ? `p${n}` : n;
+}
+
+/** Names used as `{name}` in a template, in order, without duplicates. */
+export function templateNames(template: string): string[] {
+  return [...new Set([...template.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))];
 }
 
 export function newFileAttachment(partial: Partial<FileAttachment> = {}): FileAttachment {
@@ -249,10 +354,12 @@ export function migrateSpec(input: any): TranslatorSpec {
   spec.useEM ??= false;
   spec.detection = { ...base.detection, ...(spec.detection ?? {}) };
   spec.fields = (spec.fields ?? []).map((f: any) => ({ fallbacks: [], rules: [], transforms: [], ...f }));
-  spec.creators = (spec.creators ?? []).map((c: any) => ({ attribute: '', split: '', nameFormat: 'firstLast', rules: [], ...c }));
+  // v2 → v3: creators and tags can come from one value, and have transforms
+  spec.creators = (spec.creators ?? []).map((c: any) => newCreator(c));
   // v1: tagSelector → tags
-  if (!spec.tags) spec.tags = { selector: spec.tagSelector ?? '', attribute: '', split: '' };
+  spec.tags = newTagConfig(spec.tags ?? { selector: spec.tagSelector ?? '' });
   delete spec.tagSelector;
+  spec.notes = (spec.notes ?? []).map((n: any) => ({ title: '', fallbacks: [], transforms: [], rules: [], ...n }));
   // v1: attachments.pdfSelector → one PDF file row
   const att = spec.attachments ?? {};
   const files: FileAttachment[] = (att.files ?? []).map((f: any) => newFileAttachment(f));
@@ -260,7 +367,7 @@ export function migrateSpec(input: any): TranslatorSpec {
   spec.attachments = { snapshot: att.snapshot ?? true, files };
   spec.multiple = { ...base.multiple, ...(spec.multiple ?? {}) };
   spec.testUrls ??= [];
-  spec.version = 2;
+  spec.version = 3;
   return spec as TranslatorSpec;
 }
 
