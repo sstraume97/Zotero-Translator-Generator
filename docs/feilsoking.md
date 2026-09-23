@@ -119,4 +119,4 @@ Ja, når siden har `citation_*`- eller Dublin Core-metatagger. EM håndterer man
 
 ### Hvilken lisens får translatorene jeg lager?
 
-Translatorene får Zoteros standard lisensblokk (GNU Affero General Public License, versjon 3 eller senere), som zotero/translators krever. Selve utvidelsen er lisensiert under MIT.
+Translatorene får Zoteros standard lisensblokk (GNU Affero General Public License, versjon 3 eller senere), som zotero/translators krever. Selve utvidelsen har samme lisens.

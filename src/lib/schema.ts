@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Access to the trimmed Zotero schema (src/assets/schema.json, see scripts/update-schema.mjs).
 
 import schemaJson from '../assets/schema.json';

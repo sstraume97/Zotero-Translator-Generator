@@ -75,7 +75,7 @@ Standardblokken fra zotero/translators med GNU Affero General Public License, ve
 Copyright © 2026 Kari Nordmann
 ```
 
-Lisensen gjelder translatoren som lages. Den har ingen sammenheng med lisensen for selve utvidelsen (MIT).
+Lisensen gjelder translatoren som lages. Den er den samme som for selve utvidelsen (AGPL-3.0 eller senere), men copyright-linjen i translatoren gjelder den som har laget translatoren.
 
 ## 4. Funksjonene
 

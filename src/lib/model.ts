@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // The translator spec is everything the user configures in the side panel.
 // It is serialized to storage and turned into translator code by generator.ts.
 

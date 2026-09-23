@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Runs a TranslatorSpec against a live document to preview the item that the
 // generated translator would produce. Mirrors the semantics of generator.ts.
 

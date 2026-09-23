@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Reading and writing complete translator files: JSON header, code, optional
 // embedded generator spec, and the test cases block.
 // Header/test-case parsing follows zotero/translators' .bin/lib/translator-io.mjs.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 import { defineConfig } from 'wxt';
 
 // See https://wxt.dev/api/config.html

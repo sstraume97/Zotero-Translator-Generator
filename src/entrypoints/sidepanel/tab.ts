@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Talking to the content script in the active tab.
 
 import type { ContentToPanel, EvaluateResponse, PageInfo, PanelToContent, PickMode, PickedElement } from '@/lib/messages';

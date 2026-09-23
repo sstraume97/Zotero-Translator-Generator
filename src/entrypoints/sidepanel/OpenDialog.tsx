@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Dialog for opening an existing translator: local file, local Zotero, or GitHub.
 
 import { useEffect, useState } from 'preact/hooks';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 import { newSpec, uid, type TranslatorSpec } from '../src/lib/model';
 
 export const PAGE = 'https://www.example.no/rapporter/veileder-om-autisme';

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Turns an existing translator file back into a TranslatorSpec.
 //
 // Files made by this extension carry an embedded spec and round-trip exactly.

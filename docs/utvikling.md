@@ -138,7 +138,7 @@ Kjøres i innholdsskriptet, altså i sidens DOM. Ugyldige selektorer gir ingen t
 
 ### `src/lib/zu.ts`
 
-Forenklede utgaver av `trimInternal`, `cleanAuthor`, `strToISO`, `cleanDOI`, `cleanISBN`, `cleanISSN` og `capitalizeTitle` for forhåndsvisningen. De er skrevet fra bunnen av og er ikke kopiert fra Zotero, som er AGPL-lisensiert. `strToISO` forstår norske og engelske månedsnavn.
+Forenklede utgaver av `trimInternal`, `cleanAuthor`, `strToISO`, `cleanDOI`, `cleanISBN`, `cleanISSN` og `capitalizeTitle` for forhåndsvisningen. De er skrevet fra bunnen av. `strToISO` forstår norske og engelske månedsnavn. Siden utvidelsen har samme lisens som Zotero (AGPL-3.0 eller senere), kan kode fra [zotero/utilities](https://github.com/zotero/utilities) tas inn med kildehenvisning dersom det blir behov for en mer nøyaktig forhåndsvisning.
 
 ### `src/lib/selector.ts`
 
@@ -376,8 +376,25 @@ Samme mønster som over: `ValueSource` → `sourceExpr` → `readSource` → `pa
 
 ## 14. Lisens og tredjepartsinnhold
 
-Utvidelsen er lisensiert under MIT (se [LICENSE](../LICENSE)). Unntak:
+Utvidelsen er lisensiert under GNU Affero General Public License, versjon 3 eller senere (AGPL-3.0-or-later), samme lisens som Zotero. Den fullstendige lisensteksten står i [LICENSE](../LICENSE).
 
-- `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner. Det omfattes ikke av MIT-lisensen.
+**Lisensmerknader.** Følgende er på plass, og skal holdes ved like:
+
+- Hver kildefil (`src/`, `scripts/`, `tests/`, `wxt.config.ts`) starter med en merknad på denne formen, som FSF anbefaler:
+
+  ```ts
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  // Copyright (C) 2026 Sondre Bogen-Straume
+  ```
+
+  Nye filer skal få samme merknad. Bidragsytere kan legge til egen copyright-linje.
+- Sidepanelet viser nederst en merknad med opphavsrett, at programmet gis uten garanti, lisensen og lenke til kildekode og lisens («Appropriate Legal Notices», AGPL § 0 og § 5 d).
+- `package.json` har `"license": "AGPL-3.0-or-later"`.
+
+**Distribusjon.** AGPL krever at mottakere av programmet kan få tilgang til den tilsvarende kildekoden (§ 6). Publiseres utvidelsen (f.eks. i en nettleserbutikk), må kildekoden være tilgjengelig for mottakerne, f.eks. ved at GitHub-repoet er offentlig eller ved at kildekodearkivet (`npm run zip:firefox` lager et) gjøres tilgjengelig. Lenken i panelet peker på GitHub-repoet.
+
+**Tredjepartsinnhold:**
+
+- `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner.
 - Translatorene utvidelsen lager, får Zoteros AGPL-lisensblokk (se [Referanse for generert kode](generert-kode.md#3-lisensblokken)).
-- Avhengigheter: Preact (MIT), acorn og acorn-walk (MIT).
+- Avhengigheter: Preact, acorn og acorn-walk (alle MIT, forenlig med AGPL).

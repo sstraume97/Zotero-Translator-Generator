@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Builds CSS selectors for an element the user clicked. Follows the zotero/translators
 // advice: prefer stable hooks (ids, itemprop, semantic attributes, meaningful classes)
 // and avoid presentational or generated class names.

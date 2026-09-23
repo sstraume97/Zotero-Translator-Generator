@@ -151,7 +151,10 @@ npm run update-schema
 
 ## Lisens
 
-Utvidelsen er lisensiert under [MIT-lisensen](LICENSE). © 2026 Sondre Bogen-Straume.
+Copyright © 2026 Sondre Bogen-Straume.
 
-- Translatorer du lager med utvidelsen, får Zoteros standard lisensblokk (GNU Affero General Public License), slik zotero/translators krever. Det gjelder den genererte koden, ikke utvidelsen.
-- `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner, og omfattes ikke av MIT-lisensen.
+Utvidelsen er fri programvare, lisensiert under [GNU Affero General Public License, versjon 3 eller senere](LICENSE) (AGPL-3.0-or-later), samme lisens som Zotero. Programmet gis uten noen form for garanti; se lisensen for detaljer.
+
+- Translatorer du lager med utvidelsen, får Zoteros standard lisensblokk med samme lisens, slik zotero/translators krever.
+- `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner.
+- Avhengighetene Preact, acorn og acorn-walk er MIT-lisensiert, som er forenlig med AGPL.

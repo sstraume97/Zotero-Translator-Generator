@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Content script: element picker, selector highlighting and live evaluation
 // of the translator spec against the current page.
 

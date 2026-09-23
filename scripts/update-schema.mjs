@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Downloads Zotero's global schema and writes a trimmed copy to src/assets/schema.json.
 // Only item types, fields, creator types and the UI locales we ship are kept.
 //

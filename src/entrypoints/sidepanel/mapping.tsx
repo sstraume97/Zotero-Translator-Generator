@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Field and creator mapping sections of the side panel.
 
 import type { Evaluation } from '@/lib/evaluate';

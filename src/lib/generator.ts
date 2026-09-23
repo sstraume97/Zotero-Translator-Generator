@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Turns a TranslatorSpec into the source of a Zotero web translator.
 // The output follows the structure of zotero/translators' .bin/templates/web.js
 // and the header/license conventions of .bin/init-translator.mjs.

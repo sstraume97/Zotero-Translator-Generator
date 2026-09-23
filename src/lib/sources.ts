@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Where existing translators can be opened from: the local Zotero desktop app
 // (through its connector server, like the Zotero Connector does) and the
 // zotero/translators repository on GitHub.

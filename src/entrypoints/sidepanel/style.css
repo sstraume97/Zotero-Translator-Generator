@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+   Copyright (C) 2026 Sondre Bogen-Straume */
+
 :root {
   --bg: #ffffff;
   --bg-soft: #f5f5f4;
@@ -42,6 +45,8 @@ body {
 }
 
 .app { padding-bottom: 24px; }
+.legal { padding: 12px 10px 0; font-size: 11px; color: var(--fg-muted); }
+.legal a { color: inherit; }
 .loading { padding: 16px; color: var(--fg-muted); }
 
 .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; }

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Messages between the side panel and the content script.
 
 import type { Evaluation } from './evaluate';

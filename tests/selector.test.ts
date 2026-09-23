@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 import { describe, expect, it } from 'vitest';
 import { candidates, isStableClass, looksLikeEMSource, metaTags, similarSelector, uniqueSelector } from '../src/lib/selector';
 import { loadDoc } from './harness';

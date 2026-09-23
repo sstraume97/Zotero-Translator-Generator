@@ -98,6 +98,8 @@ Eksempelet under lager en translator for en rapportside med tittel, dato, rappor
 
 Alle endringer lagres automatisk (se [kapittel 6](#6-prosjekter-og-lagring)), og forhåndsvisningen oppdateres fortløpende mens du skriver.
 
+**Bunnlinjen** viser versjonsnummer, opphavsrett og lisens (GNU AGPL, versjon 3 eller senere), med lenke til kildekoden og lisensteksten.
+
 ## 4. Elementvelgeren
 
 Elementvelgeren lar deg peke ut elementer direkte på nettsiden i stedet for å skrive CSS-selektorer selv. Den startes med knappen **⌖** ved siden av et selektorfelt, og automatisk når et nytt felt eller en ny personrad legges til.

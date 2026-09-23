@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Projects are kept in extension storage so work can be resumed later.
 
 import type { TestCase } from '@/lib/generator';

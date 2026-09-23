@@ -1,7 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // UI strings. Norwegian (bokmål) for nb/nn/no browsers, English otherwise.
 
 const en = {
   appTitle: 'Translator Generator',
+  legalNotice: 'Free software with ABSOLUTELY NO WARRANTY, licensed under the GNU Affero General Public License, version 3 or later.',
+  sourceAndLicense: 'Source code and license',
   new: 'New',
   open: 'Open…',
   projects: 'Saved projects',
@@ -165,6 +170,8 @@ type Strings = typeof en;
 
 const nb: Strings = {
   appTitle: 'Translator-generator',
+  legalNotice: 'Fri programvare UTEN NOEN FORM FOR GARANTI, lisensiert under GNU Affero General Public License, versjon 3 eller senere.',
+  sourceAndLicense: 'Kildekode og lisens',
   new: 'Ny',
   open: 'Åpne…',
   projects: 'Lagrede prosjekter',

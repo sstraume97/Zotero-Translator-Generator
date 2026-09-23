@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Small approximations of the Zotero.Utilities functions that generated translators
 // call. They are only used for the live preview in the side panel; Zotero runs its
 // own implementations, so edge cases (odd name formats, exotic dates) may differ.

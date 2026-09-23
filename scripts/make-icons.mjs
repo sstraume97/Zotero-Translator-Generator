@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // Draws the extension icon (a white "Z" with a picker cross-hair on Zotero red)
 // and writes PNGs to public/icon/. No dependencies: tiny rasterizer + PNG encoder.
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Evaluation } from '@/lib/evaluate';
 import { fileName, invalidPatterns, type TestCase } from '@/lib/generator';
@@ -21,6 +24,8 @@ import {
   setCreatorName,
   type Project,
 } from './store';
+
+const REPO_URL = 'https://github.com/sstraume97/Zotero-Translator-Generator';
 
 interface TabState {
   id: number;
@@ -271,6 +276,14 @@ export function App() {
       <PreviewSection spec={spec} evaluation={evaluation} />
       <TestsSection project={project} tab={tab} evaluation={evaluation} updateProject={updateProject} />
       <CodeSection project={project} itemFields={itemFields} updateProject={updateProject} />
+
+      {/* Appropriate Legal Notices (AGPL-3.0 § 0 and § 5 d) */}
+      <footer class="legal">
+        Zotero Translator Generator {browser.runtime.getManifest().version} · © 2026 Sondre Bogen-Straume
+        <br />
+        {t.legalNotice}{' '}
+        <a href={REPO_URL} target="_blank" rel="noreferrer">{t.sourceAndLicense}</a>
+      </footer>
 
       {dialog === 'open' && <OpenDialog tabUrl={tab?.url} onOpen={openRaw} onClose={() => setDialog(null)} />}
       {dialog === 'projects' && (

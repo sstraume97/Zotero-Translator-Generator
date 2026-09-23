@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Sondre Bogen-Straume
+
 // A minimal stand-in for Zotero's translator sandbox, enough to execute the code
 // generate.ts produces against a happy-dom document and collect the saved items.
 
