@@ -31,6 +31,7 @@ Dette dokumentet beskriver hvordan utvidelsen er bygd opp, og hvordan den videre
 | Språk | TypeScript 5.9 | `noUncheckedIndexedAccess` er slått av. |
 | Brukergrensesnitt | [Preact](https://preactjs.com) 10 | Ingen tilstandsbibliotek; tilstanden ligger i `App.tsx`. |
 | JavaScript-parser | [acorn](https://github.com/acornjs/acorn) og acorn-walk | Brukes av importøren. |
+| Kodeeditor | [CodeMirror](https://codemirror.net) 6 | Editoren og sammenligningen av forslag (`@codemirror/merge`). |
 | Tester | [Vitest](https://vitest.dev) 5 og [happy-dom](https://github.com/capricorn86/happy-dom) | happy-dom gir DOM i Node. |
 
 ## 2. Kom i gang
@@ -148,7 +149,7 @@ Lesing og skriving av hele filer.
 |---|---|
 | `parseTranslatorFile(raw)` | Deler en fil i `header`, `code`, `testCases` og `embedded` (innstillingsblokken, fjernet fra `code`). Hodet finnes med samme regex som zotero/translators' verktøy. |
 | `buildGeneratedFile(spec, { embedSpec, ...GenerateOptions })` | Generert fil, eventuelt med innstillingsblokk og kontrollsum. |
-| `buildPreservedFile(original, spec, tests, now?)` | Modusen *Behold den opprinnelige koden*: nytt hode og nye tester, koden uendret. |
+| `buildPreservedFile(original, spec, tests, now?)` | Modusen *Rediger koden*: nytt hode og nye tester rundt koden. |
 | `codeWasEdited(parsed)` | Sammenligner kontrollsummen i blokken med koden. |
 | `codeBody(code)`, `hash(s)` | Koden etter lisensblokken, normalisert; FNV-1a. |
 
@@ -156,7 +157,7 @@ Lesing og skriving av hele filer.
 
 | Eksport | Beskrivelse |
 |---|---|
-| `importTranslator(raw)` | Returnerer `{ spec, parsed, origin, warnings, complete }`. `origin` er `'embedded'` eller `'parsed'`; `complete` er sann når ingenting gikk tapt. Innbakte innstillinger migreres med `migrateSpec`. |
+| `importTranslator(raw, { fromCode? })` | Returnerer `{ spec, parsed, origin, warnings, complete, code }`. `code` forteller hvor hver innstilling står i koden (se `codeLinks.ts`). Med `fromCode` ses det bort fra innbakte innstillinger. `origin` er `'embedded'` eller `'parsed'`; `complete` er sann når ingenting gikk tapt. Innbakte innstillinger migreres med `migrateSpec`. |
 | `parseValue(node, vars)` | Gjenkjenner et verdiuttrykk (AST-node) som kilde, reservekilder og oppryddinger. |
 
 Analysen går slik:
@@ -167,6 +168,38 @@ Analysen går slik:
 4. Variabler slås opp **leksikalsk** (`scopeVars`): deklarasjoner og `x = f(x)`-kjeder i de omsluttende blokkene fram til setningen som bruker dem. Det er nødvendig fordi generert kode gjenbruker navn som `fileURL`, `date` og `title` i flere blokker.
 
 Advarsler har formen `nøkkel` eller `nøkkel:detalj` og oversettes i `i18n.ts` (`describeWarnings`). Hele listen over mønstre står i [Redigere eksisterende translatorer](redigere-eksisterende.md#6-hva-som-gjenkjennes-i-håndskrevet-kode).
+
+### `src/lib/codeLinks.ts`, `src/lib/codeProject.ts` og `src/lib/xpath.ts`
+
+Delvis redigering av kode som ikke er laget av generatoren.
+
+| Eksport | Beskrivelse |
+|---|---|
+| `CodeInfo` | `links`: hvilket område i koden hver innstilling står i. `blocks`: egendefinert kode. `types`: elementtypene koden kan velge. `locked`: innstillinger panelet ikke kan endre. `insert`: hvor nye setninger kan settes inn. |
+| `applySpecToCode(code, info, prev, next)` | Skriver forskjellen mellom to innstillinger inn i koden. Bare koblede områder skrives om. Endringer som ikke er trygge, avvises med en grunn (`Refusal`), og resultatet må kunne tolkes som JavaScript. |
+| `openCode`, `readCode`, `codeFromSettings`, `changeSettings` | Overgangene for `CodeState`: åpne en fil, lese endret kode, begynne på generert kode, og endre fra panelet. |
+| `xpathToSelector(xpath)` | CSS-selektoren som treffer nøyaktig de samme elementene, eller `null`. |
+
+Regelen er at panelet heller skal si nei enn å gjette. Et mønster importøren kjenner igjen, må kunne skrives tilbake uten at noe annet endres; `tests/corpus.test.ts` kontrollerer det på hele zotero/translators.
+
+### `src/lib/claude.ts` og `public/claude-bridge.mjs`
+
+`claude.ts` bygger spørsmålet (`buildPrompt`), leser svaret (`parseAnswer`: tekst og SEARCH/REPLACE-blokker) og setter blokkene inn (`applyEdits`: hver blokk må passe nøyaktig ett sted). `askClaude` og `bridgeStatus` snakker med broen.
+
+Broen er én fil uten avhengigheter. Den ligger i `public/`, så den følger med utvidelsen og kan lastes ned fra panelet. Under utvikling: `npm run claude-bridge`.
+
+| Kall | Svar |
+|---|---|
+| `GET /status` | `{ name, protocol, claude }`; `claude` er versjonen, eller `null` når Claude Code ikke finnes |
+| `POST /ask` med `{ prompt, model }` | NDJSON: `{ type: 'text', text }` …, og til slutt `{ type: 'done' }` eller `{ type: 'error', code, message }` |
+
+Sikkerheten bygger på disse reglene, som er dekket av `tests/claude.test.ts`:
+
+- Broen lytter bare på `127.0.0.1` og krever tilkoblingskoden (`Authorization: Bearer`). `Origin` fra nettsider og ukjente `Host` avvises.
+- Claude Code kjøres med `--tools ""`, `--strict-mcp-config` og `--safe-mode` i en tom, midlertidig mappe. Spørsmålet sendes på stdin, aldri som argument.
+- Innhold fra siden og filen er data: Det står i egne tagger, og avsluttende tagger i innholdet uskadeliggjøres. Et svar endrer ingenting før brukeren godtar det.
+
+Økes `PROTOCOL` i den ene filen, må den også økes i den andre.
 
 ### `src/lib/evaluate.ts`
 
@@ -247,6 +280,9 @@ Typer for meldingene mellom panel og innholdsskript.
 | `sidepanel/rules.tsx` | Elementtype og typeregler (`ItemTypeControls`). |
 | `sidepanel/mapping.tsx` | Seksjonene Felt og Personer, kildeeditoren (`SourceEditor`, brukt også av typeregler, betingelser, reservekilder og maldeler), malredigering (`TemplateEditor`), kilde med reservekilder og oppryddinger (`ChainEditor`), oppryddinger (`Transforms`, med tabeller og datoformat), «Hentes fra» (`ListFromSelect`), «Gjelder for» (`RulesChips`) og standardvalg for oppryddinger og attributter. |
 | `sidepanel/files.tsx` | Seksjonene Emneord, Notater og Vedlegg. |
+| `sidepanel/CodeEditor.tsx` | Kodeeditoren og sammenligningen av et forslag. |
+| `sidepanel/custom.tsx` | Koblingen mellom innstillinger og kode: `CodeContext`, linjehenvisninger og listene over egendefinert kode. |
+| `sidepanel/ClaudeSection.tsx`, `sidepanel/Markdown.tsx` | Seksjonen Claude Code. Svar vises som elementer, aldri som HTML. |
 | `sidepanel/OpenDialog.tsx` | Dialogen *Åpne…*. |
 | `sidepanel/components.tsx` | `Section`, `Field`, `Count`, `SelectorInput`, `Alternatives`. |
 | `sidepanel/tab.ts` | Kommunikasjon med fanen: `activeTab`, `ensureContent`, `pick`, `evaluateSpec`, `pageInfo`, `pageHtml`, `highlight`, og `loadInTab` for tester med *Vent på skript*. |
@@ -363,12 +399,13 @@ Resultatet av elementvelgeren kommer tilbake som egen melding med `runtime.sendM
 | `projects` | `Record<translatorID, Project>` |
 | `currentId` | ID-en til prosjektet som sist var åpent |
 | `creatorName` | Sist brukte navn i *Ditt navn* |
+| `claudeBridge` | Tilkoblingskode, port, modell og om siden skal sendes med |
 
 ```ts
 interface Project {
   spec: TranslatorSpec;
   tests: TestCase[];
-  original?: string;                    // opprinnelig fil, for «behold koden»
+  code?: CodeState;                     // koden når den redigeres direkte, og slik den ble åpnet
   importInfo?: { origin; warnings; complete; source };
   output: { mode: 'generate' | 'preserve'; embedSpec: boolean };
   updatedAt: number;
@@ -409,7 +446,10 @@ npm test
 | Fil | Dekker |
 |---|---|
 | `tests/generator.test.ts` | Hode og struktur; at generert kode gir **samme element som forhåndsvisningen**; listesider; EM-varianten; escaping; oppryddingskjeder og parenteser; dobbelt mappede felt; filnavn. |
-| `tests/importer.test.ts` | Rundtur med innbakte innstillinger; `*/` i verdier; oppdagelse av håndredigering; at **generer → importer → generer gir byte-identisk kode** (med og uten EM); håndskrevne mønstre og advarsler; «behold koden»; `indexOf`-betingelser; syntaksfeil. |
+| `tests/importer.test.ts` | Rundtur med innbakte innstillinger; `*/` i verdier; oppdagelse av håndredigering; at **generer → importer → generer gir byte-identisk kode** (med og uten EM); håndskrevne mønstre og advarsler; nytt hode og nye tester rundt uendret kode; `indexOf`-betingelser; syntaksfeil. |
+| `tests/partial.test.ts` | Delvis redigering: at bare verdien som endres, skrives om; legge til og fjerne felt, hjelpefunksjoner og tabeller; avvisninger; Windows-linjeskift; mønstrene fra 0.6.0; XPath. |
+| `tests/claude.test.ts` | Tolkning og innsetting av forslag, og broen med en etterligning av Claude Code: tilgang, feil og avbrudd. |
+| `tests/corpus.test.ts` | Importøren og delvis redigering på alle web-translatorene i zotero/translators. Hoppes over uten `ZOTERO_TRANSLATORS=<klone>`; se [analysen](analyse-zotero-translators.md#kontroll). |
 | `tests/selector.test.ts` | Filtrering av klasser; entydige og generaliserte selektorer; kandidater; metatagger. |
 | `tests/features.test.ts` | Funksjonene fra 0.5.0: maler (også valgfrie deler), tabeller (behold/tom, navnekollisjoner), datoformatering, JSON-LD (`@graph`, lister, ugyldig JSON), betingelser (også negert), personer og emneord fra én verdi med opprydding, notater (escaping, flere notater), kilder som ikke er valgt ennå, migrering fra versjon 2. Kjører koden i sandkassen, sammenligner med forhåndsvisningen og tester rundturen med og uten EM på ett samleoppsett med testsiden `jsonld.html`. |
 | `tests/robustness.test.ts` | Selektorsjekken: hvilke selektorer som tas med, treff per side, «Gjelder for», ugyldige selektorer og etiketter. |
@@ -422,7 +462,7 @@ npm test
 **Kontroller utover enhetstestene.** Før større endringer i generatoren er det nyttig å:
 
 - kjøre ESLint-oppsettet i en klone av [zotero/translators](https://github.com/zotero/translators) på eksemplene med `npm run lint-examples -- <klone>` (i klonen: `npm ci`; linteren trenger minst to commits i historikken, så bruk `--depth 2` eller mer), eller på en annen fil med `npx eslint "Fil.js"` i klonen;
-- kjøre importøren mot alle filene i en klone av zotero/translators og kontrollere at ingen gir unntak;
+- kjøre `tests/corpus.test.ts` mot en klone av zotero/translators;
 - teste utvidelsen i en ekte nettleser, f.eks. med Playwright og `--load-extension` i Edge (`channel: 'msedge'`). Panelet kan åpnes som vanlig side (`chrome-extension://<id>/sidepanel.html`) i et eget vindu; se `activeTab()` i [kapittel 6](#6-meldinger-mellom-panel-og-side).
 - teste mot de ekte nettstedene: legg et oppsett inn som prosjekt i `storage.local` via tjenestearbeideren, åpne en ekte side og les forhåndsvisningen i panelet. Slik ble 0.3.0 kontrollert mot regjeringen.no, stortinget.no og lovdata.no;
 - teste motoren direkte: åpne `sidepanel.html` som fane, lag en `<iframe src="/engine.html">`, og send `{ type: 'run', id, code, url, html, expected }` med `postMessage`. Svar på `http`-meldinger med `fetch()`. Slik ble 0.4.0 kontrollert med de håndskrevne translatorene for Regjeringen.no, Stortinget og Lovdata mot de ekte sidene.
@@ -591,4 +631,4 @@ Utvidelsen er lisensiert under GNU Affero General Public License, versjon 3 elle
 - `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner.
 - `public/engine/zotero/` og `src/vendor/zotero/` er Zoteros egen kode, uendret: [zotero/translate](https://github.com/zotero/translate), [zotero/utilities](https://github.com/zotero/utilities), og translatorene Embedded Metadata og RDF fra [zotero/translators](https://github.com/zotero/translators). Opphavsretten tilhører Corporation for Digital Scholarship og Center for History and New Media ved George Mason University, og koden er lisensiert under AGPL-3.0 eller senere, samme lisens som utvidelsen. Lisensteksten følger med (`COPYING`), og commit-ene står i `VERSIONS.json`. Kildekoden er tilgjengelig i repoene over og i dette repoet. Unntakene er `xregexp-all.js` i zotero/utilities (MIT) og RDF-filene i `src/rdf/`, som bygger på rdflib.js og Tabulator (W3C- og MIT-lisens); begge er forenlige med AGPL.
 - Translatorene utvidelsen lager, får Zoteros AGPL-lisensblokk (se [Referanse for generert kode](generert-kode.md#3-lisensblokken)).
-- Avhengigheter: Preact, acorn og acorn-walk (alle MIT, forenlig med AGPL).
+- Avhengigheter: Preact, acorn, acorn-walk og CodeMirror med Lezer (alle MIT, forenlig med AGPL).

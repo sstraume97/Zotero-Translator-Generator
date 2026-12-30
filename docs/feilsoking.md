@@ -114,7 +114,7 @@ Adressen gir en feilkode, krever innlogging, eller nettstedet blokkerer automati
 
 ### Translatoren ble borte eller endret seg etter en stund
 
-Translatorer med samme ID som en translator i zotero/translators erstattes når Zotero henter oppdateringer. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#8-viktig-om-translator-id-og-automatiske-oppdateringer).
+Translatorer med samme ID som en translator i zotero/translators erstattes når Zotero henter oppdateringer. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#9-viktig-om-translator-id-og-automatiske-oppdateringer).
 
 ## Åpne eksisterende translatorer
 
@@ -128,11 +128,33 @@ GitHub tillater 60 uautentiserte forespørsler i timen per IP-adresse. Vent en s
 
 ### Importmeldingen er oransje
 
-Deler av koden kunne ikke gjøres om til innstillinger. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#4-importmeldingen-og-advarslene) for hva hver advarsel betyr, og [kapittel 5](redigere-eksisterende.md#5-to-måter-å-lagre-på) der for hvordan du lagrer uten å miste kode.
+Filen har egendefinert kode, altså logikk ingen innstilling viser. Det er ikke en feil: Filen virker som før, og panelet endrer bare delene det forstår. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#4-importmeldingen-og-advarslene) for hva hver advarsel betyr, og [kapittel 5](redigere-eksisterende.md#5-to-måter-å-lagre-på) der for hvordan panelet og koden henger sammen.
 
-### Endringene mine i panelet kommer ikke med i filen
+### «Dette styres av kode som innstillingene ikke kan endre»
 
-Prosjektet står i modusen *Behold den opprinnelige koden*. I denne modusen oppdateres bare hode og tester. Bytt til *Generer koden fra innstillingene over* hvis du vil at innstillingene skal styre koden, og vær klar over at logikk som ikke ble gjenkjent, da forsvinner.
+Panelet skriver bare om kode det er sikkert på. Endre stedet i kodeeditoren (**Vis kode**), eller be Claude Code om å gjøre det.
+
+### Innstillingene endrer seg ikke når jeg skriver i koden
+
+Koden har en syntaksfeil. Den vises over editoren med linje og kolonne. Når den er rettet, leses innstillingene på nytt.
+
+## Claude Code
+
+### «Fikk ikke svar. Kjører claude-bridge.mjs, og er porten riktig?»
+
+Broen må stå på i et terminalvindu så lenge du bruker Claude Code fra panelet. Start den på nytt med `node claude-bridge.mjs`. Bruker du `--port`, må samme port stå i panelet.
+
+### «Tilkoblingskoden er feil»
+
+Kopier koden på nytt fra terminalvinduet. Den endres bare når du starter broen med `--new-token`.
+
+### «claude-bridge.mjs kjører, men fant ikke Claude Code»
+
+Kontroller at kommandoen `claude` virker i et nytt terminalvindu. Er programmet installert et annet sted, start broen med `--claude <sti>`.
+
+### «Claude Code meldte en feil»
+
+Meldingen kommer fra Claude Code selv, f.eks. fordi du ikke er logget inn eller har nådd en bruksgrense. Start `claude` i terminalen for å se på det.
 
 ## Lagring
 

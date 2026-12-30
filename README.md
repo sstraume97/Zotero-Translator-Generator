@@ -18,6 +18,7 @@ Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
 - [Feilsøking og spørsmål](docs/feilsoking.md)
 - [Zoteros translatorer: det som støttes](docs/zotero-translatorer.md)
 - [Støtte og veikart](docs/stotte-og-veikart.md)
+- [Analyse av zotero/translators](docs/analyse-zotero-translators.md)
 - [Utviklerveiledning](docs/utvikling.md)
 - [Endringslogg](CHANGELOG.md)
 
@@ -49,6 +50,10 @@ Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
   filen kjøres på siden, inkludert Embedded Metadata, og resultatet er det Zotero ville lagret.
 - **Testcaser** fra sidene du besøker, **Kjør alle tester** med samme sammenligning som Zoteros
   testkjører, og en **selektorsjekk** som viser antall treff for hver selektor på hver testside.
+- **Kodeeditor og delvis redigering:** håndskrevne translatorer redigeres i panelet uten at noe går
+  tapt. Innstillingene endrer bare delene de viser, og resten blir stående som egendefinert kode.
+- **Claude Code** (valgfritt) kan forklare, analysere og rette koden. Endringer vises som forslag
+  du godkjenner.
 - **Kode** som følger malen `.bin/templates/web.js` med riktig JSON-hode, lisensblokk og
   `testCases`, og som går gjennom zotero/translators' lint. Den kan lastes ned som `.js` eller kopieres.
 
@@ -69,11 +74,14 @@ Hva som skjer videre, avhenger av filen:
 | Filen er … | Resultat |
 |---|---|
 | laget med denne utvidelsen (med innbakte innstillinger) | Åpnes nøyaktig slik du forlot den. Er koden redigert for hånd i ettertid, får du beskjed. |
-| håndskrevet | Koden analyseres (med [acorn](https://github.com/acornjs/acorn)), og kjente mønstre blir til innstillinger: `text()`/`attr()`, Embedded Metadata, forfatterløkker, `getSearchResults`, `detectWeb`-betingelser. Det som ikke kan representeres (API-kall, XPath, hjelpefunksjoner …), listes opp. |
+| håndskrevet | Koden analyseres (med [acorn](https://github.com/acornjs/acorn)), og kjente mønstre blir til innstillinger, også gjennom variabler og enkle hjelpefunksjoner. Resten (API-kall, egen logikk …) vises som egendefinert kode. |
 
-For håndskrevne translatorer velges **«Behold den opprinnelige koden»** automatisk. Da
-oppdateres bare hodet (navn, target, prioritet, `lastUpdated`) og testcasene, og koden står
-urørt. Du kan bytte til å generere koden på nytt fra innstillingene hvis du vil.
+For håndskrevne translatorer velges **«Rediger koden»** automatisk. En endring i panelet skriver
+da om bare den ene verdien i koden, og alt annet står urørt. Logikk panelet ikke forstår, kan du
+endre i kodeeditoren eller med hjelp fra
+[Claude Code](docs/redigere-eksisterende.md#7-claude-code).
+
+![Kodeeditoren](docs/screenshot-code.png)
 
 Prosjektene lagres i utvidelsen (☰), så du kan fortsette senere. Med **«Bak inn
 innstillingene i filen»** legges innstillingene i en kommentarblokk i `.js`-filen, slik at
@@ -118,8 +126,12 @@ src/
   lib/
     model.ts          TranslatorSpec – alt brukeren stiller inn
     generator.ts      spec → translator-kode (header, detectWeb, getSearchResults, doWeb, scrape, testCases)
-    translatorFile.ts lese/skrive hele filer, innbakt spec, «behold koden»-modus
+    translatorFile.ts lese/skrive hele filer, innbakt spec, nytt hode rundt redigert kode
     importer.ts       eksisterende translator → spec (acorn-basert mønstergjenkjenning)
+    codeLinks.ts      skriver endrede innstillinger inn i håndskrevet kode, bare der de står
+    codeProject.ts    kode som redigeres direkte: åpne, lese på nytt, endre fra panelet
+    xpath.ts          XPath → CSS når det finnes en nøyaktig ekvivalent
+    claude.ts         spørsmål til Claude Code, og forslag fra svarene
     evaluate.ts       kjører spec mot siden (valg av elementer, treff, forhåndsvisning i Firefox)
     engine.ts         panelets side av motoren: start, kjøring, nettverk for motoren
     engineProtocol.ts meldinger mellom panelet og motoren
@@ -136,6 +148,7 @@ src/
 tests/                vitest; kjører generert kode i et etterlignet Zotero-sandkassemiljø
 public/
   engine.html         sandkassesiden for motoren (Chrome/Edge)
+  claude-bridge.mjs   programmet som kobler panelet til Claude Code på egen maskin
   engine/zotero/      Zoteros kode (zotero/translate, zotero/utilities, skjema, EM og RDF)
 src/vendor/zotero/    sammenligningen fra Zoteros testkjører (test.mjs, diff.mjs)
 scripts/
@@ -147,7 +160,7 @@ scripts/
 
 Testene sjekker blant annet at den genererte koden gir *samme* element som forhåndsvisningen,
 og at generering → import → generering gir byte-identisk kode. Importøren er også kjørt mot
-alle ~700 web-translatorene i zotero/translators uten krasj. Genererte filer går gjennom
+alle 708 web-translatorene i zotero/translators uten krasj. Genererte filer går gjennom
 zotero/translators' egen ESLint-oppsett uten anmerkninger.
 
 ### Oppdatere Zotero-skjemaet og motoren
@@ -162,7 +175,7 @@ npm run update-engine
 - Firefox har ikke sandkassesider for utvidelser, så Zoteros motor kan ikke kjøre der.
   Forhåndsvisningen er da omtrentlig, og testene kan ikke sammenlignes (selektorsjekken virker).
 - Sider som laster innholdet via JavaScript-API-er, eller som krever eksport i RIS/BibTeX,
-  må fortsatt skrives for hånd. Da gir verktøyet et godt utgangspunkt.
+  må fortsatt skrives som kode, i kodeeditoren eller med hjelp fra Claude Code.
 - *Kjør alle tester* henter sidene uten JavaScript, som Zoteros testkjører. Sider som bygger
   innholdet med JavaScript, trenger *Vent på skript*.
 
@@ -186,4 +199,4 @@ Utvidelsen er fri programvare, lisensiert under [GNU Affero General Public Licen
 - Translatorer du lager med utvidelsen, får Zoteros standard lisensblokk med samme lisens, slik zotero/translators krever.
 - `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner.
 - `public/engine/zotero/` og `src/vendor/zotero/` er Zoteros egen kode ([zotero/translate](https://github.com/zotero/translate), [zotero/utilities](https://github.com/zotero/utilities), og Embedded Metadata og RDF fra zotero/translators), uendret og lisensiert under AGPL-3.0 eller senere (med enkelte MIT- og W3C-lisensierte deler, se [utviklerveiledningen](docs/utvikling.md#15-lisens-og-tredjepartsinnhold)). Opphavsretten tilhører Corporation for Digital Scholarship og Center for History and New Media ved George Mason University. Se `COPYING` og `VERSIONS.json` i mappen.
-- Avhengighetene Preact, acorn og acorn-walk er MIT-lisensiert, som er forenlig med AGPL.
+- Avhengighetene Preact, acorn, acorn-walk og CodeMirror er MIT-lisensiert, som er forenlig med AGPL.

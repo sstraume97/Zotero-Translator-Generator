@@ -128,8 +128,8 @@ interface RunState {
   results: TestRun[];
   uses: SelectorUse[];
   reports: (PageReport | null)[];
-  /** The settings the tests ran with, to tell when the results are out of date */
-  specJson: string;
+  /** The settings and code the tests ran with, to tell when the results are out of date */
+  version: string;
   hasRules: boolean;
 }
 
@@ -145,6 +145,8 @@ function testFromResult(url: string, r: EngineResult, previous?: TestCase): Test
   return { type: 'web', url, ...(previous?.defer ? { defer: previous.defer } : {}), items: items as TestCase['items'] };
 }
 
+const versionOf = (p: Project) => JSON.stringify([p.spec, p.output.mode === 'preserve' ? p.code?.text : '']);
+
 export function TestsSection(props: {
   project: Project;
   tabUrl: string | null;
@@ -152,6 +154,8 @@ export function TestsSection(props: {
   engineState: EngineState;
   code: string;
   updateProject: (fn: (p: Project) => void) => void;
+  /** Descriptions of the tests that failed, after each run */
+  onFailures: (failures: string[]) => void;
 }) {
   const { project, tabUrl, evaluation, engineState } = props;
   const [run, setRun] = useState<RunState | null>(null);
@@ -185,7 +189,7 @@ export function TestsSection(props: {
     const tests = project.tests;
     const spec = project.spec;
     const uses = selectorUses(spec);
-    const state: RunState = { running: 1, results: [], uses, reports: [], specJson: JSON.stringify(spec), hasRules: spec.typeRules.length > 0 };
+    const state: RunState = { running: 1, results: [], uses, reports: [], version: versionOf(project), hasRules: spec.typeRules.length > 0 };
     setRun({ ...state });
     const available = (await engine().ready).available;
     for (const [i, test] of tests.entries()) {
@@ -208,6 +212,11 @@ export function TestsSection(props: {
     }
     state.running = null;
     setRun({ ...state });
+    props.onFailures(
+      state.results.flatMap((r, i) =>
+        r.outcome?.status === 'failure' || r.error ? [`${tests[i].url}\n${[r.error, r.outcome?.reason, r.outcome?.diff].filter(Boolean).join('\n')}`.slice(0, 8000)] : [],
+      ),
+    );
   };
 
   const accept = (i: number, updated: TestCase) => {
@@ -228,7 +237,7 @@ export function TestsSection(props: {
     });
 
   const passed = run?.results.filter((r) => r.outcome?.status === 'success').length ?? 0;
-  const stale = run && run.running === null && run.specJson !== JSON.stringify(project.spec);
+  const stale = run && run.running === null && run.version !== versionOf(project);
 
   return (
     <Section

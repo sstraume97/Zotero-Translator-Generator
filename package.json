@@ -1,7 +1,7 @@
 {
   "name": "zotero-translator-generator",
   "description": "Build Zotero web translators visually by picking metadata on the page",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "author": "Sondre Bogen-Straume",
@@ -19,6 +19,7 @@
     "update-schema": "node scripts/update-schema.mjs",
     "update-engine": "node scripts/update-engine.mjs",
     "lint-examples": "node scripts/lint-examples.mjs",
+    "claude-bridge": "node public/claude-bridge.mjs",
     "postinstall": "wxt prepare"
   },
   "devDependencies": {
@@ -28,8 +29,17 @@
     "wxt": "^0.21.4"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/merge": "^6.13.0",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
     "acorn": "^8.18.0",
     "acorn-walk": "^8.3.5",
+    "codemirror": "^6.0.2",
     "preact": "^10.29.8"
   }
 }

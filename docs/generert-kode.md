@@ -71,7 +71,7 @@ Innrykk er tabulator, og strenger bruker enkle anførselstegn, som i zotero/tran
 | `browserSupport` | Fast: `"gcsibv"` | Gecko, Chrome, Safari, Internet Explorer, bookmarklet og translation-server (`v`, som bl.a. Wikipedias Citoid bruker). |
 | `lastUpdated` | Tidspunktet koden ble laget, UTC | Format `ÅÅÅÅ-MM-DD TT:MM:SS`. Zotero bruker feltet til å avgjøre hvilken versjon som er nyest. |
 
-I modusen *Behold den opprinnelige koden* hentes `translatorID`, `label`, `creator`, `target`, `priority` og `lastUpdated` fra panelet, mens resten av det opprinnelige hodet beholdes (se [Redigere eksisterende translatorer](redigere-eksisterende.md#5-to-måter-å-lagre-på)).
+I modusen *Rediger koden* hentes `translatorID`, `label`, `creator`, `target`, `priority` og `lastUpdated` fra panelet, mens resten av det opprinnelige hodet beholdes (se [Redigere eksisterende translatorer](redigere-eksisterende.md#5-to-måter-å-lagre-på)).
 
 ## 3. Lisensblokken
 

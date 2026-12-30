@@ -3,6 +3,7 @@
 
 // Field and creator mapping sections of the side panel, and the shared source editor.
 
+import { useContext } from 'preact/hooks';
 import type { Evaluation } from '@/lib/evaluate';
 import { variantsOf } from '@/lib/generator';
 import { t } from '@/lib/i18n';
@@ -25,6 +26,7 @@ import {
 } from '@/lib/model';
 import { creatorTypeLabel, fieldLabel, itemTypeLabel, resolveField } from '@/lib/schema';
 import { Alternatives, Field, Section, SelectorInput } from './components';
+import { CodeContext, CodeRef, CustomCode } from './custom';
 import type { PickApi } from './App';
 
 export type UpdateSpec = (fn: (s: TranslatorSpec) => void) => void;
@@ -379,6 +381,7 @@ export function FieldsSection(props: {
       {spec.fields.map((m, i) => (
         <FieldRow key={m.id} m={m} index={i} {...props} />
       ))}
+      <CustomCode kinds={['field']} />
       <select
         class="add"
         value=""
@@ -414,7 +417,10 @@ function FieldRow(props: {
     });
 
   // Which of the applicable item types can't take this field?
-  const types = [...new Set(variantsOf(spec).filter((v) => !m.rules.length || m.rules.includes(v.ruleId)).map((v) => v.itemType))];
+  const direct = useContext(CodeContext);
+  // Code that picks the type itself: a field is fine when one of the types has it
+  const own = direct && !spec.typeRules.length && direct.info.types.length > 1 ? direct.info.types : null;
+  const types = own ?? [...new Set(variantsOf(spec).filter((v) => !m.rules.length || m.rules.includes(v.ruleId)).map((v) => v.itemType))];
   const invalid = types.filter((type) => !resolveField(type, m.field));
   const valid = invalid.length < types.length;
 
@@ -426,8 +432,9 @@ function FieldRow(props: {
         <span class="spacer" />
         <button type="button" class="icon" title={t.remove} onClick={() => updateSpec((s) => { s.fields.splice(props.index, 1); })}>×</button>
       </div>
+      <CodeRef id={m.id} />
       {!valid && <p class="hint bad">{t.unknownFieldForType}</p>}
-      {valid && invalid.length > 0 && <p class="hint">{t.notValidFor(invalid.map(itemTypeLabel).join(', '))}</p>}
+      {valid && !own && invalid.length > 0 && <p class="hint">{t.notValidFor(invalid.map(itemTypeLabel).join(', '))}</p>}
 
       <ChainEditor
         chain={m}
@@ -613,6 +620,7 @@ export function CreatorsSection(props: {
             <span class="spacer" />
             <button type="button" class="icon" title={t.remove} onClick={() => updateSpec((s) => { s.creators.splice(i, 1); })}>×</button>
           </div>
+          <CodeRef id={c.id} />
           <ListFromSelect value={c.from} onChange={(v) => edit(c.id, (x) => { x.from = v; })} />
           {c.from === 'value' ? (
             <SourceEditor
@@ -671,6 +679,7 @@ export function CreatorsSection(props: {
           </div>
         </div>
       ))}
+      <CustomCode kinds={['creators']} />
       <button type="button" onClick={add}>+ {t.addCreator}</button>
     </Section>
   );
