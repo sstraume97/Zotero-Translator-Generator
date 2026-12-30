@@ -10,6 +10,7 @@ import { emptySelector, FILE_KINDS, newFileAttachment, uid, type FileAttachment,
 import { Alternatives, Field, Section, SelectorInput } from './components';
 import { ChainEditor, ListFromSelect, RulesChips, SourceEditor, Transforms, type UpdateSpec } from './mapping';
 import type { PickApi } from './App';
+import { CodeRef, CustomCode } from './custom';
 
 const TEXT_ATTRIBUTES = ['', 'content', 'title', 'alt'];
 const URL_ATTRIBUTES = ['', 'src', 'content', 'data-href', 'data-url'];
@@ -20,6 +21,8 @@ export function TagsSection(props: { spec: TranslatorSpec; updateSpec: UpdateSpe
   const active = tags.from === 'value' ? tags.value.kind !== 'selector' || !!tags.value.selector : !!tags.selector;
   return (
     <Section title={t.secTags} badge={active ? <span class="count">{props.evaluation?.item.tags.length ?? 0}</span> : null}>
+      <CodeRef id="tags" />
+      <CustomCode kinds={['tags']} />
       <ListFromSelect value={tags.from} onChange={(v) => updateSpec((s) => { s.tags.from = v; })} />
       {tags.from === 'value' ? (
         <SourceEditor
@@ -93,6 +96,7 @@ export function NotesSection(props: { spec: TranslatorSpec; updateSpec: UpdateSp
               <input value={n.title} placeholder={t.noteTitle} onInput={(e) => edit(n.id, (x) => { x.title = (e.target as HTMLInputElement).value; })} />
               <button type="button" class="icon" title={t.remove} onClick={() => updateSpec((s) => { s.notes.splice(i, 1); })}>×</button>
             </div>
+            <CodeRef id={n.id} />
             <ChainEditor
               chain={n}
               onChange={(c) => edit(n.id, (x) => { x.source = c.source; x.fallbacks = c.fallbacks; x.transforms = c.transforms; })}
@@ -108,6 +112,7 @@ export function NotesSection(props: { spec: TranslatorSpec; updateSpec: UpdateSp
           </div>
         );
       })}
+      <CustomCode kinds={['notes']} />
       <button type="button" onClick={add}>{t.addNote}</button>
     </Section>
   );
@@ -155,6 +160,7 @@ export function AttachmentsSection(props: { spec: TranslatorSpec; updateSpec: Up
               <span class="spacer" />
               <button type="button" class="icon" title={t.remove} onClick={() => updateSpec((s) => { s.attachments.files.splice(i, 1); })}>×</button>
             </div>
+            <CodeRef id={f.id} />
             <div class="row">
               <SelectorInput
                 value={f.selector}
@@ -202,6 +208,7 @@ export function AttachmentsSection(props: { spec: TranslatorSpec; updateSpec: Up
           </div>
         );
       })}
+      <CustomCode kinds={['attachments']} />
       <button type="button" onClick={add}>{t.addFile}</button>
     </Section>
   );

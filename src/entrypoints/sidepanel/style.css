@@ -16,6 +16,10 @@
   --warn: #9a5b00;
   --ok-bg: #e9f5ec;
   --info: #2e7dd7;
+  --code-keyword: #8a2be2;
+  --code-string: #2b7a3d;
+  --code-number: #9a5b00;
+  --code-function: #1f5fa8;
   color-scheme: light dark;
 }
 
@@ -34,6 +38,10 @@
     --warn: #f0b25a;
     --ok-bg: #1f3325;
     --info: #6aa8f0;
+    --code-keyword: #c79bff;
+    --code-string: #8fd19e;
+    --code-number: #f0b25a;
+    --code-function: #8ec1ff;
   }
 }
 
@@ -71,7 +79,16 @@ input, select {
   background: var(--bg-input);
 }
 
-input:focus, select:focus { outline: 2px solid var(--info); outline-offset: -1px; }
+textarea {
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-input);
+  resize: vertical;
+}
+
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--info); outline-offset: -1px; }
 input[type='checkbox'], input[type='radio'] { width: auto; margin: 2px 0 0; }
 
 button {
@@ -85,6 +102,8 @@ button {
 button:hover:not(:disabled) { border-color: var(--fg-muted); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.small { padding: 2px 8px; font-size: 12px; }
+button.attention { border-color: var(--accent); color: var(--accent); }
 button.icon { padding: 2px 7px; line-height: 1.2; }
 button.icon.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 button.link { border: none; background: none; padding: 4px 0; text-align: left; display: flex; flex-direction: column; width: 100%; }
@@ -308,3 +327,54 @@ details.robust .sel { display: block; color: var(--fg-muted); font-size: 11px; o
 details.robust td.zero { color: var(--bad); font-weight: 600; }
 details.robust td.many { color: var(--warn); }
 details.robust td.na { color: var(--fg-muted); }
+
+/* Editing the code directly */
+.editor { height: 420px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.editor.review { height: auto; }
+.editor.review .cm-scroller { max-height: 420px; overflow: auto; }
+.editor .cm-editor.cm-focused { outline: 2px solid var(--info); outline-offset: -2px; }
+/* CodeMirror's own controls, without the panel's full width inputs */
+.editor .cm-panel input[type='checkbox'] { margin: 0 4px 0 0; }
+.editor-frame { display: flex; flex-direction: column; gap: 6px; }
+.editor-frame.large { position: fixed; inset: 0; z-index: 9; padding: 10px; background: var(--bg); }
+.editor-frame.large .editor { flex: 1; height: auto; min-height: 0; }
+
+.code-ref { display: flex; gap: 8px; align-items: baseline; margin: 0; min-width: 0; }
+.code-ref .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.custom-code { border: 1px solid var(--border); border-left: 3px solid var(--warn); border-radius: 6px; padding: 6px 8px; }
+.custom-code summary { cursor: pointer; font-size: 12px; color: var(--fg-muted); }
+.custom-code ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.custom-code code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--fg-muted); }
+.custom-head { display: flex; gap: 8px; align-items: baseline; }
+.custom-head .link-button { align-self: auto; }
+
+.toast {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 12;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+}
+.toast span { flex: 1; }
+.undo { padding: 8px 10px 0; }
+
+/* Claude Code */
+.count.good { color: var(--good); border-color: var(--good); }
+ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.answer { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--bg-soft); }
+.answer > summary { cursor: pointer; font-weight: 600; }
+.markdown { overflow-wrap: anywhere; }
+.markdown p { margin: 6px 0; }
+.markdown ul, .markdown ol { margin: 6px 0; padding-left: 20px; }
+.markdown code, ol.steps code { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; background: var(--bg); padding: 0 3px; border-radius: 3px; }
+.suggestion { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--info); border-radius: 6px; }
+/* CodeMirror colours these for its own light theme */
+.editor.review .cm-chunkButtons button { color: var(--fg); background: var(--bg); border: 1px solid var(--border); font-family: inherit; }

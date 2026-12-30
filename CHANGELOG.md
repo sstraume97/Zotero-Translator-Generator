@@ -6,6 +6,25 @@ Formatet følger [Keep a Changelog](https://keepachangelog.com/no/1.1.0/), og ve
 
 ## [Ikke utgitt]
 
+## [0.6.0] – 2026-12-30
+
+Redigering av håndskrevne translatorer.
+
+### Lagt til
+
+- **Kodeeditor** i panelet, med fargelegging, søk, angring og markering av syntaksfeil. Forhåndsvisning, tester og nedlasting bruker koden slik den står.
+- **Delvis redigering:** en endring i panelet skriver om bare den ene verdien i håndskrevet kode. Alt annet blir stående tegn for tegn, og endringer som ikke kan gjøres trygt, avvises med en forklaring.
+- **Egendefinert kode** vises i hver seksjon og er markert i editoren. Felt viser linjen de står på, og vilkåret de settes under.
+- **Claude Code** kan forklare, analysere og rette koden, gjennom et lite program på egen maskin (`claude-bridge.mjs`). Forslag vises som en sammenligning og brukes først når du godtar dem.
+- **Bredere gjenkjenning:** enkle hjelpefunksjoner, variabler, `match()` med grupper, `slice()`, XPath med CSS-ekvivalent, sammensatt tekst, `JSON.parse` av JSON-LD, flere typer løkker og verdier i `if`-grener.
+- [Analyse av zotero/translators](docs/analyse-zotero-translators.md) og testen `tests/corpus.test.ts`, som kjører på hele samlingen.
+
+### Endret
+
+- Modusen *Behold den opprinnelige koden* er erstattet av *Rediger koden*. Lagrede prosjekter gjøres om automatisk. I prosjekter som brukte den gamle modusen, leses innstillingene fra koden på nytt.
+- Meldingen ved åpning sier nå at egendefinert kode blir stående, i stedet for å se ut som en feil.
+- Logikk i `detectWeb` som ikke blir forstått, meldes nå alltid. Før kunne noe av den falle bort uten varsel.
+
 ## [0.5.0] – 2026-09-23
 
 Uttrykkskraft: det som skulle til for å gjenskape translatorene for Regjeringen.no, Stortinget og Lovdata fullt ut.

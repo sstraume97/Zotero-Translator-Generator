@@ -10,8 +10,9 @@ Utvidelsen kan åpne translatorer som allerede finnes, enten de er laget med utv
 4. [Importmeldingen og advarslene](#4-importmeldingen-og-advarslene)
 5. [To måter å lagre på](#5-to-måter-å-lagre-på)
 6. [Hva som gjenkjennes i håndskrevet kode](#6-hva-som-gjenkjennes-i-håndskrevet-kode)
-7. [Typiske arbeidsflyter](#7-typiske-arbeidsflyter)
-8. [Viktig om translator-ID og automatiske oppdateringer](#8-viktig-om-translator-id-og-automatiske-oppdateringer)
+7. [Claude Code](#7-claude-code)
+8. [Typiske arbeidsflyter](#8-typiske-arbeidsflyter)
+9. [Viktig om translator-ID og automatiske oppdateringer](#9-viktig-om-translator-id-og-automatiske-oppdateringer)
 
 ---
 
@@ -54,10 +55,10 @@ Filer som er laget med utvidelsen uten innbakte innstillinger, gjenkjennes som r
 3. **Innstillingene gjenopprettes:**
    - Har filen innbakte innstillinger, brukes de direkte. Utvidelsen sammenligner deretter koden i filen med en kontrollsum som ble lagret da koden ble generert. Er koden endret etterpå (f.eks. i Scaffold eller en teksteditor), vises advarselen *Koden er redigert for hånd etter at den ble generert*.
    - Ellers analyseres koden (se [kapittel 6](#6-hva-som-gjenkjennes-i-håndskrevet-kode)).
-4. **Lagringsmodus velges automatisk:** *Generer koden fra innstillingene* hvis alt ble gjenkjent og koden ikke er endret for hånd, ellers *Behold den opprinnelige koden*.
+4. **Lagringsmodus velges automatisk:** *Generer koden fra innstillingene* for filer med uendrede innbakte innstillinger, og når innstillingene gir tilbake nøyaktig den samme koden. Ellers *Rediger koden*.
 5. **Innbakte innstillinger** er slått på hvis filen hadde dem fra før, og ellers av.
 6. **Prosjektet lagres** med translatorens ID. Finnes det allerede et lagret prosjekt med samme ID, spør utvidelsen først om det skal erstattes.
-7. **Den opprinnelige filen** lagres i prosjektet, slik at *Behold den opprinnelige koden* virker også senere.
+7. **Koden slik den ble åpnet** lagres i prosjektet, så du kan gå tilbake til den.
 
 ## 4. Importmeldingen og advarslene
 
@@ -66,7 +67,7 @@ Etter åpning vises en melding øverst i panelet med kilden (f.eks. «Zotero: Wi
 - *Åpnet med lagrede innstillinger* (innbakte innstillinger ble funnet).
 - *Innstillingene ble gjenkjent fra koden* (koden ble analysert).
 
-Meldingen er grønn når translatoren ble gjenkjent fullstendig, og oransje når noe ikke kunne gjøres om til innstillinger. Da følger en liste over hva som ikke ble gjenkjent:
+Meldingen er grønn når translatoren ble gjenkjent fullstendig, og oransje når filen har egendefinert kode. Det er ikke en feil: Filen virker som før, og panelet endrer bare delene det forstår. **Egendefinert kode i denne filen** viser hva det gjelder:
 
 | Advarsel | Betydning |
 |---|---|
@@ -76,7 +77,7 @@ Meldingen er grønn når translatoren ble gjenkjent fullstendig, og oransje når
 | *Hjelpefunksjoner: navn, navn* | Filen har funksjoner utover `detectWeb`, `doWeb`, `getSearchResults` og `scrape`. |
 | *Kode utenfor funksjoner (konstanter o.l.).* | Filen har variabler eller annen kode på øverste nivå. |
 | *Gjør HTTP-forespørsler (API, eksportformater).* | Koden bruker `request`, `requestText`, `requestJSON`, `requestDocument` (utover standardmønsteret for listesider), `ZU.doGet`, `ZU.doPost` eller `processDocuments`. |
-| *Bruker XPath.* | Koden bruker `ZU.xpath`, `ZU.xpathText` eller `document.evaluate`. |
+| *Bruker XPath.* | Koden bruker XPath som ikke har en nøyaktig CSS-ekvivalent. |
 | *Kaller import-/søketranslatorer (RIS, BibTeX, DOI …).* | Koden laster en import- eller søketranslator. |
 | *Velger mellom flere elementtyper.* | Koden kan lage elementer av ulike typer. Utvidelsen velger den første den finner. |
 | *Typeregler som ikke ble forstått.* | `getVariant`/`ITEM_TYPES` finnes, men har en form som ikke kan leses. |
@@ -88,36 +89,50 @@ Meldingen er grønn når translatoren ble gjenkjent fullstendig, og oransje når
 | *Emneordlogikk som ikke ble forstått.* | Emneord legges til utenfor en `querySelectorAll`-løkke. |
 | *Vedleggslogikk som ikke ble forstått.* | Vedlegg som ikke er øyeblikksbilde eller PDF fra en fast selektor. |
 | *Legger til notater på en annen måte enn utvidelsen gjør.* | Koden legger til notater i en form utvidelsen ikke kjenner igjen (se [Notater](#notater)). |
+| *Innstillinger som bare gjelder under vilkår i koden …* | Feltet står inni en `if`-gren. Vilkåret vises ved feltet. |
+| *Kode som endrer det ferdige elementet på andre måter.* | Elementet endres med annet enn tilordninger og `push`, f.eks. `delete item.abstractNote` eller en egen funksjon som får elementet. |
 | *Syntaksfeil: …* | Koden kan ikke tolkes som JavaScript. Ingen innstillinger kan gjenkjennes. |
 
-Meldingen kan lukkes med ×. Den vises ikke igjen for prosjektet, men advarslene påvirker ikke noe annet enn standardvalget for lagringsmodus.
+Meldingen kan lukkes med ×. Den vises ikke igjen for prosjektet, men den egendefinerte koden er fortsatt markert i seksjonene og i editoren.
 
-Erfaringsmessig bruker de fleste translatorene i zotero/translators minst én av teknikkene over. En gjennomkjøring av alle 700 web-translatorene i repoet (september 2026, versjon 0.3.0) viste at utvidelsen kunne lese alle uten feil, fant felt, personer eller vedlegg i 405 av dem, men kunne gjenskape bare 2 fullstendig. Det er forventet: den visuelle editoren dekker translatorer som leser verdier direkte fra siden, mens mer avanserte translatorer fortsatt må vedlikeholdes som kode.
+De fleste translatorene i zotero/translators har noe egendefinert kode. Av de 708 som kan brukes på nettsider, har 631 minst én del som kan endres fra panelet, mens 12 gjenkjennes fullstendig. Se [Analyse av zotero/translators](analyse-zotero-translators.md).
 
 ## 5. To måter å lagre på
 
-For prosjekter som er åpnet fra en fil, vises to valg øverst i seksjonen *Kode*.
+Øverst i seksjonen *Kode* velger du hva som styrer filen.
 
 ### Generer koden fra innstillingene over
 
-Hele koden lages på nytt fra innstillingene i panelet, akkurat som for et nytt prosjekt. Alt du endrer i panelet, får virkning.
+Hele koden lages på nytt fra innstillingene i panelet, akkurat som for et nytt prosjekt. Bruk dette når translatoren er laget med utvidelsen, eller når du bevisst vil bygge den opp på nytt. Har filen egendefinert kode, blir den ikke med, og utvidelsen spør først.
 
-Bruk dette når:
+### Rediger koden
 
-- translatoren er laget med utvidelsen, eller
-- importmeldingen var grønn, eller
-- du bevisst vil bygge translatoren opp på nytt og akseptere at logikk som ikke ble gjenkjent, forsvinner.
+Koden er originalen, og innstillingene viser delene av den som panelet forstår. Dette velges automatisk for håndskrevne translatorer. Du kan arbeide på to måter, også om hverandre:
 
-### Behold den opprinnelige koden (oppdater bare hode og tester)
+- **I panelet.** Endrer du et felt, en person, et vedlegg eller lignende, skrives bare akkurat den verdien om i koden. Nye felt settes inn rett før `item.complete()`. Kommentarer, formatering og all annen kode blir stående tegn for tegn.
+- **I kodeeditoren.** Klikk **Vis kode**. Editoren har fargelegging, søk (Ctrl+F), angring (Ctrl+Z) og markering av syntaksfeil. **Større** lar den fylle hele panelet. Innstillingene over leses på nytt mens du skriver.
 
-Koden mellom hodet og testcasene beholdes nøyaktig som den var. Bare dette oppdateres:
+Slik henger panelet og koden sammen:
 
-- **Hodet:** translator-ID, navn, creator, target, prioritet og `lastUpdated` hentes fra panelet. Øvrige felt i det opprinnelige hodet beholdes uendret (`minVersion`, `maxVersion`, `inRepository`, `browserSupport`, `translatorType`, `configOptions`, `displayOptions` osv.).
-- **Testcasene** hentes fra seksjonen *Testcaser*, der du kan legge til, oppdatere og fjerne tester.
+| I panelet | Betydning |
+|---|---|
+| **Linje 150** under et felt | Klikk for å se feltet i koden. |
+| `if (isStatute)` ved siden av linjenummeret | Feltet settes bare når dette vilkåret i koden er oppfylt. Samme felt kan derfor stå flere ganger. Vilkåret endres i koden. |
+| **Egendefinert kode** med oransje kant | Steder i koden ingen innstilling viser. Linjenummeret viser stedet, og **Forklar** spør Claude Code hva det gjør. I editoren er de samme linjene markert. |
+| *Koden velger mellom: …* | Koden bestemmer elementtypen selv, og typene er de den kan velge. |
+| 🔒 *Kan bare endres i koden* | Koden gjør dette på en måte panelet ikke kan skrive om. |
 
-Endringer i feltene, personene, gjenkjenningen o.l. i panelet har **ingen virkning** på koden i denne modusen. I Edge og Chrome kjører forhåndsvisningen og testene den opprinnelige koden med Zoteros motor, så de viser hva filen faktisk gjør. I Firefox bruker forhåndsvisningen innstillingene i panelet (se [Brukerveiledning, 5.8](brukerveiledning.md#59-forhåndsvisning)). En eventuell innbakt innstillingsblokk fjernes fra filen, siden den ikke lenger ville beskrive koden.
+Kan en endring ikke gjøres trygt, blir den ikke gjort, og en melding sier hvorfor: Delen styres av egendefinert kode, det finnes ikke noe sikkert sted å sette inn noe nytt, eller et navn er opptatt. Endre det da i koden.
 
-Bruk dette når importmeldingen var oransje og du vil beholde logikken som ikke ble gjenkjent. Typiske formål er å legge til eller oppdatere testcaser, endre target eller prioritet, eller oppdatere `lastUpdated`.
+Har koden en syntaksfeil, viser innstillingene den siste versjonen som virket, og de kan ikke endres før feilen er rettet.
+
+**Tilbake til koden slik den ble åpnet** fjerner alle endringene i koden siden filen ble åpnet.
+
+**Hode og tester** styres alltid av panelet: translator-ID, navn, creator, target, prioritet og `lastUpdated`. Andre felt i det opprinnelige hodet (`minVersion`, `configOptions` osv.) beholdes. En innbakt innstillingsblokk fjernes, siden den ikke lenger ville beskrevet koden.
+
+I Edge og Chrome kjører forhåndsvisningen og testene koden slik den står, med Zoteros motor. I Firefox bygger forhåndsvisningen på innstillingene og viser ikke det egendefinert kode gjør (se [Brukerveiledning, 5.9](brukerveiledning.md#59-forhåndsvisning)).
+
+Du kan også redigere koden til et prosjekt du har laget i panelet: **Vis kode → Rediger koden**.
 
 ## 6. Hva som gjenkjennes i håndskrevet kode
 
@@ -195,11 +210,20 @@ Alle tilordninger av typen `item.felt = …` gjenkjennes, uansett hva variabelen
 | `x.replace(/mønster/g, 'tekst')` | Erstatt (regex) |
 | `'tekst' + x`, `x + 'tekst'` | Legg til foran / bak |
 | `x \|\| ''` | (ingen endring) |
+| `a + ' ' + b`, `` `${a} (${b})` `` | Sett sammen (mal) |
+| `x.slice(0, 10)`, `x.substring(0, 10)` | Hent ut (regex) |
+| `x.split('tegn')[0]` | Hent ut (regex) |
+| `ZU.xpathText(doc, '//…')`, `ZU.xpath(doc, '//…')[0]` | Element på siden, når uttrykket har en nøyaktig CSS-ekvivalent |
+| `JSON.parse(text(doc, 'script[type="application/ld+json"]')).a.b` | JSON-LD |
+| `el ? el.textContent : ''`, `if (el) item.felt = el.textContent` | Kilden, uten betingelse |
+| `getMeta(doc, 'DC.Title')` | Det hjelpefunksjonen returnerer, når den bare beregner én verdi |
 | En lokal variabel, f.eks. `let d = text(…); d = ZU.strToISO(d); item.date = d;` | Følges tilbake til uttrykkene over |
 
 `Zotero.Utilities.navn` gjenkjennes på samme måte som `ZU.navn`. Oppryddinger kan være nestet i hverandre i vilkårlig rekkefølge.
 
 En tilordning inni `if (/mønster/i.test(<verdi>)) { … }` (eller `if (!/mønster/i.test(…))`) gir **Bare når …** med den betingelsen. Mønsteret må ha flagget `i`, og verdien må være en kilde uten opprydding.
+
+Andre vilkår vises ved feltet, men endres i koden.
 
 Feltnavn oversettes mellom basisfelt og typespesifikke felt i Zoteros skjema: `item.publisher` på en rapport blir `institution`, `item.number` blir `reportNumber` osv. Med typeregler vurderes feltet mot typene blokken gjelder for.
 
@@ -243,19 +267,60 @@ Oppryddinger rundt navnet (`name = ZU.trimInternal(name).replace(…)`, eller ru
 
 Filer og prosjekter fra utvidelsens tidligere versjoner gjøres automatisk om til det nye formatet når de åpnes. Fra 0.3–0.4 (innstillingsformat 2) får personer og emneord *Hentes fra: Alle elementer som passer* og ingen oppryddinger, og listen over notater er tom. Fra 0.1–0.2 (innstillingsformat 1) gjøres i tillegg dette: den gamle *PDF-lenken* blir en vedleggsrad (PDF, bare første treff, fast tittel), og *Emneord-elementer* beholdes med tekst og uten deling. Filen på disk endres ikke før du laster ned en ny versjon.
 
-## 7. Typiske arbeidsflyter
+## 7. Claude Code
+
+Seksjonen **Claude Code** nederst i panelet lar Claude Code på din egen maskin forklare, analysere og rette koden. Den er valgfri; alt annet i utvidelsen virker uten.
+
+### Koble til
+
+En nettleserutvidelse kan ikke starte programmer. Derfor trengs et lite program, *broen*, som tar imot spørsmålet fra panelet og kjører Claude Code. Du trenger [Node.js](https://nodejs.org) 20 eller nyere og [Claude Code](https://code.claude.com/docs), der du er logget inn.
+
+1. Klikk **Last ned claude-bridge.mjs** i panelet.
+2. Åpne et terminalvindu i mappen filen ble lagret i, start broen og la vinduet stå åpent:
+
+   ```bash
+   node claude-bridge.mjs
+   ```
+
+3. Lim inn koden som vises, i feltet **Tilkoblingskode**, og klikk **Koble til**.
+
+Koden er den samme neste gang, så du trenger bare å starte broen. `--new-token` lager en ny kode, `--port` bytter port, og `--claude <sti>` peker på Claude Code hvis det ikke blir funnet.
+
+Broen er kjørt på Linux. Den har egen støtte for Windows, men den er ikke prøvd der ennå.
+
+### Bruk
+
+| Knapp | Hva Claude gjør |
+|---|---|
+| **Spør** | Svarer på det du skriver, eller lager en endring du beskriver. |
+| **Forklar** | Forklarer koden, eller bare stedet du klikket **Forklar** ved. |
+| **Analyser** | Går gjennom logikken panelet ikke forstår, og ser etter feil. |
+| **Rett feil** | Finner og retter feil ut fra forhåndsvisningen, tester som feiler, og det du skriver. |
+| **Gjør redigerbar** | Skriver om egendefinert kode til mønstre innstillingene kan vise. |
+
+**Ingenting endres før du godkjenner det.** Et forslag vises som en sammenligning mellom gammel og ny kode. Du kan forkaste enkeltdeler, redigere teksten, og velge **Bruk forslaget** eller **Forkast alt**. Etterpå kan endringen angres. Panelet sier fra hvis forslaget har syntaksfeil, hvis deler av det ikke passet med koden, og hvis det legger til nettadresser koden ikke hadde fra før. Claude kan ta feil, så kontroller forhåndsvisningen og kjør testene.
+
+### Hva som sendes
+
+Spørsmålet går gjennom Claude Code til Anthropic, med din innlogging og ditt abonnement. Det inneholder koden, navnet og target, adressen til siden, resultatet fra forhåndsvisningen, tester som feilet, og de siste svarene. HTML-koden til siden sendes bare når du krysser av for det. Skript, stiler og innholdet i skjemafelt fjernes først, men siden kan likevel inneholde personopplysninger hvis du er innlogget.
+
+Claude Code kjøres uten verktøy og i en tom mappe, så det kan ikke lese filer eller kjøre kommandoer på maskinen. Broen svarer bare på `127.0.0.1`, bare med riktig tilkoblingskode, og ikke til nettsider.
+
+## 8. Typiske arbeidsflyter
 
 **Fortsette på en translator du har laget med utvidelsen.** Åpne prosjektet under ☰, eller åpne filen med **Åpne… → Fra fil**. Arbeid videre som vanlig.
 
-**Rette en translator etter at nettstedet har endret seg.** Åpne translatoren fra Zotero (*Translatorer for denne siden*) mens du står på en side fra nettstedet. Seksjonene med røde «0 treff» viser hvilke selektorer som har sluttet å virke. Velg elementene på nytt med ⌖, kontroller forhåndsvisningen, kjør testene med **Kjør alle tester**, og last ned filen. Tabellen *Selektorer på testsidene* viser om de nye selektorene virker på alle testsidene. Er importmeldingen oransje, gjelder begrensningen i [kapittel 5](#5-to-måter-å-lagre-på): endringene i panelet får bare virkning med *Generer koden fra innstillingene*.
+**Rette en translator etter at nettstedet har endret seg.** Åpne translatoren fra Zotero (*Translatorer for denne siden*) mens du står på en side fra nettstedet. Seksjonene med røde «0 treff» viser hvilke selektorer som har sluttet å virke. Velg elementene på nytt med ⌖, kontroller forhåndsvisningen, kjør testene med **Kjør alle tester**, og last ned filen. Tabellen *Selektorer på testsidene* viser om de nye selektorene virker på alle testsidene. Er importmeldingen oransje, kan noe av det som må rettes, ligge i egendefinert kode; se [kapittel 5](#5-to-måter-å-lagre-på).
 
-**Legge til testcaser i en håndskrevet translator.** Åpne translatoren, behold *Behold den opprinnelige koden*, gå til eksempelsidene og bruk **Legg til denne siden som test**. I Edge og Chrome er forventet resultat det den håndskrevne koden gir, kjørt med Zoteros motor.
+**Legge til testcaser i en håndskrevet translator.** Åpne translatoren, gå til eksempelsidene og bruk **Legg til denne siden som test**. I Edge og Chrome er forventet resultat det den håndskrevne koden gir, kjørt med Zoteros motor.
 
 **Finne ut om en translator fortsatt virker.** Åpne translatoren og bruk **Kjør alle tester**. Testene som ikke går gjennom, viser forskjellene linje for linje. Er endringen riktig (nettstedet har f.eks. endret en tekst), oppdaterer **Bruk det nye resultatet** testen.
 
-**Bruke en eksisterende translator som mal.** Åpne translatoren, klikk **Ny ID** under *Translator*, gi den et nytt navn og target, velg *Generer koden fra innstillingene* og tilpass innstillingene.
+**Rette logikk du ikke forstår.** Klikk **Forklar** ved stedet, eller beskriv problemet under *Claude Code* og velg **Rett feil**. Kontroller forslaget, bruk det, og kjør testene.
 
-## 8. Viktig om translator-ID og automatiske oppdateringer
+**Bruke en eksisterende translator som mal.** Åpne translatoren, klikk **Ny ID** under *Translator*, gi den et nytt navn og target, og tilpass innstillingene og koden.
+
+## 9. Viktig om translator-ID og automatiske oppdateringer
 
 Zotero identifiserer translatorer med translator-ID-en, ikke med navn eller filnavn.
 

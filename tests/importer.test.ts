@@ -123,11 +123,13 @@ var testCases = [
     expect(result.spec.meta).toMatchObject({ label: 'Hand Written', translatorID: 'abc', target: '^https://example\\.org/' });
     expect(result.spec.itemType).toBe('journalArticle');
     expect(result.spec.detection.urlPattern).toBe('/article/');
-    expect(result.spec.fields.map((f) => f.field)).toEqual(['title', 'publisher']);
+    expect(result.spec.fields.map((f) => f.field)).toEqual(['title', 'publisher', 'volume']);
+    // The helper only computes a value, so it is followed
+    expect(result.spec.fields[2].source).toEqual({ kind: 'selector', selector: '.vol', attribute: '' });
     expect(result.spec.creators[0]).toMatchObject({ selector: '.author', creatorType: 'author', nameFormat: 'lastFirst' });
     expect(result.spec.testUrls).toEqual(['https://example.org/article/1']);
     expect(result.complete).toBe(false);
-    expect(result.warnings).toEqual(expect.arrayContaining(['extraFunctions:getVolume', 'unrecognizedValue:pages', 'unrecognizedValue:volume']));
+    expect(result.warnings).toEqual(['unrecognizedValue:pages']);
 
     // Preserving the code keeps it byte for byte and only rewrites header + tests
     const kept = buildPreservedFile(result.parsed, { ...result.spec, meta: { ...result.spec.meta, label: 'Renamed' } }, result.parsed.testCases, NOW);

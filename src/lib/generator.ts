@@ -225,7 +225,7 @@ function transformExpr(expr: string, t: Transform): string {
     case 'suffix':
       return `${paren(expr)} + ${q(t.value)}`;
     case 'map':
-      return `${tableName(t.name)}[${expr}] || ${t.unmatched === 'empty' ? "''" : paren(expr)}`;
+      return `${t.name}[${expr}] || ${t.unmatched === 'empty' ? "''" : paren(expr)}`;
     case 'formatDate':
       return `formatDate(${expr}, ${q(t.locale)})`;
   }
@@ -780,12 +780,16 @@ export function usesFormatDate(spec: TranslatorSpec): boolean {
  * Gives every lookup table a unique, valid name in place: `Domstoler` → `DOMSTOLER`; a second,
  * different table with the same name becomes `DOMSTOLER_2`. Identical tables share a name.
  */
-export function resolveTables(spec: TranslatorSpec): { name: string; entries: [string, string][] }[] {
+export function resolveTables(spec: TranslatorSpec, keep: (name: string) => boolean = () => false): { name: string; entries: [string, string][] }[] {
   const tables: { name: string; entries: [string, string][]; key: string }[] = [];
   for (const t of allTransforms(spec)) {
     if (t.kind !== 'map') continue;
     const entries = dedupeEntries(t.entries);
     const key = JSON.stringify(entries);
+    if (keep(t.name)) {
+      if (!tables.some((x) => x.name === t.name)) tables.push({ name: t.name, entries, key });
+      continue;
+    }
     const base = tableName(t.name);
     let name = base;
     for (let i = 2; ; i++) {
@@ -805,7 +809,7 @@ export function dedupeEntries(entries: [string, string][]): [string, string][] {
   return entries.filter(([k]) => !seen.has(k) && !!seen.add(k));
 }
 
-function tableDeclaration(t: { name: string; entries: [string, string][] }): string[] {
+export function tableDeclaration(t: { name: string; entries: [string, string][] }): string[] {
   if (!t.entries.length) return [`var ${t.name} = {};`];
   return [`var ${t.name} = {`, t.entries.map(([k, v]) => `${T}${objectKey(k)}: ${q(v)}`).join(',\n'), '};'];
 }

@@ -1,8 +1,10 @@
 # Støtte og veikart
 
-Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.5.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
+Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.6.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
 
-**Tegnforklaring:** ✅ støttet · 🟡 delvis støttet · ❌ ikke støttet · 🔒 bevares uendret i «behold koden»-modus, men kan ikke redigeres i panelet.
+**Tegnforklaring:** ✅ støttet · 🟡 delvis støttet · ❌ ikke støttet · 🔒 bevares uendret, men kan ikke redigeres i panelet.
+
+Tabellene viser hva som kan stilles inn i panelet. Alt annet i en web-translator kan skrives i kodeeditoren (0.6.0), og det kjøres i forhåndsvisningen og testene i Edge og Chrome.
 
 ## 1. Oversikt over støtten
 
@@ -56,7 +58,7 @@ Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekke
 | Datoformatering (ISO → «20. mai 2005») | ✅ *Skriv ut dato*, norsk og engelsk (0.5.0) |
 | Betingelser på verdier innenfor en type (sett felt bare hvis …) | ✅ *Bare når …* (0.5.0) |
 | JSON-LD som direkte kilde | ✅ Sti med `@graph` og lister (0.5.0) |
-| XPath | ❌ (frarådes også av Zotero) |
+| XPath | 🟡 Leses når uttrykket har en nøyaktig CSS-ekvivalent (0.6.0); frarådes av Zotero |
 | Verdier fra API (`requestJSON`) eller eksportformater (RIS/BibTeX) | ❌ |
 | `extra` med `Nøkkel: verdi`-linjer | 🟡 Som vanlig tekstfelt med prefiks |
 
@@ -114,8 +116,10 @@ Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekke
 | Åpne fra fil, fra Zotero på maskinen, fra GitHub | ✅ |
 | Nøyaktig gjenåpning av egne filer | ✅ Innbakte innstillinger, migrert fra eldre formater |
 | Gjenkjenne generert kode uten innbakte innstillinger | ✅ Inkludert typeregler og vedleggsløkker |
-| Gjenkjenne håndskrevne translatorer | 🟡 Enkle mønstre; egne hjelpefunksjoner gjenkjennes ikke |
-| Beholde koden og oppdatere hode og tester | ✅ |
+| Gjenkjenne håndskrevne translatorer | 🟡 Vanlige mønstre, også gjennom variabler og enkle hjelpefunksjoner (0.6.0). Se [analysen](analyse-zotero-translators.md) |
+| Endre delene som gjenkjennes, uten å røre resten | ✅ (0.6.0) |
+| Redigere koden, med syntakskontroll | ✅ (0.6.0) |
+| Forklare, analysere og rette kode | ✅ Med Claude Code på egen maskin (0.6.0) |
 | Forhåndsvisning og testkjøring av den opprinnelige koden | ✅ Med Zoteros motor, også med hjelpefunksjoner (0.4.0, Edge/Chrome) |
 
 ## 2. Tre eksempler: Regjeringen.no, Stortinget og Lovdata
@@ -171,7 +175,7 @@ Translatorene Regjeringen.no, Stortinget og Lovdata (Sondre Bogen-Straume, 2026)
 
 **Samlet (0.5.0):** Alle tre translatorene kan i praksis gjenskapes med utvidelsen. Det som gjenstår, er smådetaljer: egen tittel på øyeblikksbildet (Regjeringen.no) og «Tilhørende sak» fra en boks uten fast struktur (Stortinget). Eksempelet for Lovdata er kontrollert mot lovdata.no med Zoteros motor, for straffeloven og for HR-2021-2580-A.
 
-**Om de håndskrevne filene:** Alle tre åpnes i «behold koden»-modus fordi de bruker hjelpefunksjoner (`meta()`, `getMeta()`, `classifyDocument()`, `attachFiles()` …) og bestemmer elementtypen i kode. Å kjenne igjen enkle hjelpefunksjoner står i veikartet.
+**Om de håndskrevne filene:** Alle tre redigeres som kode fordi de bestemmer elementtypen i kode og bruker egne hjelpefunksjoner. Fra 0.6.0 følges enkle hjelpefunksjoner som `getMeta()`, så felt som bruker dem, kan endres i panelet. Den håndskrevne Stortinget-translatoren viser ni felt og komiteen som forfatter; resten, som referansen og vedleggene, er egendefinert kode.
 
 **Testkjøring (0.4.0).** Fra 0.4.0 kjøres de håndskrevne filene i forhåndsvisningen og testene med Zoteros motor. Testene deres ble kjørt mot de ekte nettstedene 23. september 2026:
 
@@ -210,13 +214,23 @@ Prioriteringen bygger på hva eksemplene over mangler, og på hva som gir mest k
 | Betingede felt (bare hvis verdi passer med) | ✅ *Bare når …* |
 | JSON-LD (schema.org) som kilde | ✅ Med forslag til stier fra siden |
 
-### 0.6.0: Redigering av håndskrevne translatorer
+### 0.6.0: Redigering av håndskrevne translatorer (utgitt)
 
-| Tiltak | Begrunnelse |
+| Tiltak | Status |
 |---|---|
-| Gjenkjenne enkle hjelpefunksjoner (`meta(doc, navn)`, `getMeta`, `getAllMeta`) ved å følge funksjonskallet | De tre eksemplene bruker slike |
-| Delvis generering: beholde ukjente hjelpefunksjoner og generere resten | Slipper valget mellom alt og ingenting |
-| «Egendefinert kode»-blokk i `itemDone`/`scrape` | Rom for det utvidelsen ikke kan uttrykke, uten å miste gjenåpning |
+| Bredere gjenkjenning, bygd på en [analyse av zotero/translators](analyse-zotero-translators.md) | ✅ Felt i samlingen: 975 → 1503 |
+| Gjenkjenne enkle hjelpefunksjoner ved å følge funksjonskallet | ✅ |
+| Delvis redigering: panelet endrer bare det det forstår | ✅ |
+| Egendefinert kode vises og kan redigeres i panelet | ✅ Kodeeditor, og liste i hver seksjon |
+| Claude Code forklarer, analyserer og retter kode | ✅ Gjennom et lite program på egen maskin |
+
+### Neste
+
+Analysen peker på disse som de vanligste gjenstående hindrene:
+
+- Flere vilkår og flere elementtyper i `detectWeb` (571 av 708 filer).
+- Personer og vedlegg lagt til av egne hjelpefunksjoner.
+- `switch` og `if`-kjeder som velger elementtype, vist som typeregler.
 
 ### Senere
 

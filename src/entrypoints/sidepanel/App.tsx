@@ -9,7 +9,12 @@ import { importTranslator } from '@/lib/importer';
 import type { PageInfo, PickMode, PickedElement } from '@/lib/messages';
 import { escapeRegex, newSpec, uid, uuid, type TranslatorSpec } from '@/lib/model';
 import { creatorTypesFor, fieldsFor, itemTypeLabel } from '@/lib/schema';
-import { buildGeneratedFile, buildPreservedFile, parseTranslatorFile } from '@/lib/translatorFile';
+import { buildGeneratedFile, buildPreservedFile, codeBody, parseTranslatorFile } from '@/lib/translatorFile';
+import { asParsed, changeSettings, codeFromSettings, openCode, readCode } from '@/lib/codeProject';
+import { lineOf } from '@/lib/codeLinks';
+import { ClaudeSection, type ClaudeContext, type ClaudeQuestion } from './ClaudeSection';
+import { CodeEditor, type EditorTarget } from './CodeEditor';
+import { CodeContext, CustomCode, type CodeApi } from './custom';
 import { Section, Field, SelectorInput, Alternatives } from './components';
 import { allFieldsFor, CreatorsSection, FieldsSection } from './mapping';
 import { AttachmentsSection, NotesSection, TagsSection } from './files';
@@ -70,6 +75,13 @@ export function App() {
   const [lastPick, setLastPick] = useState<Record<string, PickedElement>>({});
   const [dialog, setDialog] = useState<'open' | 'projects' | null>(null);
   const [pageVersion, setPageVersion] = useState(0);
+  /** Why the last change in the settings was not made in the code */
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [target, setTarget] = useState<EditorTarget | null>(null);
+  const [question, setQuestion] = useState<ClaudeQuestion | null>(null);
+  /** The code before Claude's last change, and after it */
+  const [undo, setUndo] = useState<{ before: string; after: string } | null>(null);
+  const [failedTests, setFailedTests] = useState<string[]>([]);
   const [engineState, setEngineState] = useState<EngineState>({ status: 'starting' });
   const saveTimer = useRef<number>();
   // Updates can arrive after an await (element picking), so read the latest project from a ref
@@ -90,7 +102,44 @@ export function App() {
     if (!current) return;
     const spec = structuredClone(current.spec);
     fn(spec);
+    if (current.output.mode === 'preserve' && current.code) {
+      const r = changeSettings(current.code, current.spec, spec);
+      if (!r.ok) return setRefusal(t.refused[r.reason]);
+      setRefusal(null);
+      return commit({ ...current, spec, code: r.code });
+    }
     commit({ ...current, spec });
+  };
+
+  /** New code, typed or suggested. Code made from the settings is edited directly from then on. */
+  const setCodeText = (text: string) => {
+    const current = projectRef.current;
+    if (!current) return;
+    const base = current.output.mode === 'preserve' && current.code ? current.code : codeFromSettings(current.spec).code;
+    const { spec, code } = readCode({ ...base, text }, current.spec, base.info);
+    setRefusal(null);
+    commit({ ...current, spec, code, output: { ...current.output, mode: 'preserve' } });
+  };
+
+  const setMode = (mode: Project['output']['mode']) => {
+    const current = projectRef.current;
+    if (!current || current.output.mode === mode) return;
+    setRefusal(null);
+    const output = { ...current.output, mode };
+    if (mode === 'generate') {
+      if (current.code?.info.blocks.length && !confirm(t.confirmGenerate)) return;
+      return commit({ ...current, output });
+    }
+    if (!current.code) return;
+    const read = readCode(current.code, current.spec);
+    if (withoutIds(read.spec) !== withoutIds(current.spec) && !confirm(t.confirmEditCode)) return;
+    commit({ ...current, ...read, output });
+  };
+
+  const editGenerated = () => {
+    const current = projectRef.current;
+    if (!current || (current.code && !confirm(t.confirmReplaceCode))) return;
+    commit({ ...current, ...codeFromSettings(current.spec), output: { ...current.output, mode: 'preserve' } });
   };
 
   const updateProject = (fn: (p: Project) => void) => {
@@ -136,10 +185,16 @@ export function App() {
 
   // --- live evaluation -----------------------------------------------------
 
-  const allFields = useMemo(() => (project ? allFieldsFor(project.spec, fieldsFor) : []), [project?.spec.itemType, project?.spec.typeRules]);
+  const directCode = project?.output.mode === 'preserve' ? project.code : undefined;
+  // The code can give more types than the settings show
+  const codeTypes = directCode?.info.types.join();
+  const allFields = useMemo(
+    () => (project ? [...new Set([...allFieldsFor(project.spec, fieldsFor), ...(codeTypes ? codeTypes.split(',').flatMap(fieldsFor) : [])])] : []),
+    [project?.spec.itemType, project?.spec.typeRules, codeTypes],
+  );
   const creatorTypes = useMemo(
-    () => (project ? [...new Set(variantsOf(project.spec).flatMap((v) => creatorTypesFor(v.itemType)))] : []),
-    [project?.spec.itemType, project?.spec.typeRules],
+    () => (project ? [...new Set([...variantsOf(project.spec).map((v) => v.itemType), ...(codeTypes ? codeTypes.split(',') : [])].flatMap(creatorTypesFor))] : []),
+    [project?.spec.itemType, project?.spec.typeRules, codeTypes],
   );
 
   useEffect(() => {
@@ -153,9 +208,9 @@ export function App() {
 
   // --- Zotero's engine: runs the translator file itself on a copy of the page ---
 
-  const code = useMemo(() => (project ? translatorFile(project) : ''), [project?.spec, project?.tests, project?.output, project?.original]);
+  const code = useMemo(() => (project ? translatorFile(project) : ''), [project?.spec, project?.tests, project?.output, project?.code?.text]);
   // The tests are not run here; leaving them out avoids a new run when a test is added
-  const runnable = useMemo(() => (project ? translatorFile({ ...project, tests: [] }) : ''), [project?.spec, project?.output, project?.original]);
+  const runnable = useMemo(() => (project ? translatorFile({ ...project, tests: [] }) : ''), [project?.spec, project?.output, project?.code?.text]);
 
   useEffect(() => {
     engine().ready.then((r) => setEngineState(r.available ? { status: 'idle' } : { status: 'unavailable', error: r.error }));
@@ -200,20 +255,38 @@ export function App() {
 
   // --- opening / creating --------------------------------------------------
 
+  const resetView = () => {
+    setLastPick({});
+    setRefusal(null);
+    setUndo(null);
+    setQuestion(null);
+    setFailedTests([]);
+  };
+
   const openRaw = async (raw: string, source: string) => {
     const result = importTranslator(raw);
+    const opened = openCode(result.parsed, result.spec);
+    // Code the settings give back unchanged is made from them; all other code is edited as it is
+    const same = codeBody(parseTranslatorFile(buildGeneratedFile(result.spec, { embedSpec: false })).code) === codeBody(result.parsed.code);
+    const generate = result.complete && (result.origin === 'embedded' || same);
     const projects = await loadProjects();
     const id = result.spec.meta.translatorID;
     if (projects[id] && !confirm(t.confirmReplace(result.spec.meta.label))) return;
     const p: Project = {
-      spec: result.spec,
+      spec: generate ? result.spec : opened.spec,
       tests: result.parsed.testCases,
-      original: raw,
-      importInfo: { origin: result.origin, warnings: result.warnings, complete: result.complete, source },
-      output: { mode: result.complete ? 'generate' : 'preserve', embedSpec: result.origin === 'embedded' },
+      code: opened.code,
+      importInfo: {
+        origin: generate ? result.origin : 'parsed',
+        // The code's own warnings, plus those about the file itself
+        warnings: generate ? result.warnings : [...new Set([...result.warnings.filter((w) => ['headerMissing', 'notWebTranslator', 'editedAfterGeneration'].includes(w)), ...opened.code.warnings])],
+        complete: generate || opened.code.warnings.length === 0,
+        source,
+      },
+      output: { mode: generate ? 'generate' : 'preserve', embedSpec: result.origin === 'embedded' },
       updatedAt: Date.now(),
     };
-    setLastPick({});
+    resetView();
     commit(p);
     await saveProject(p);
     setDialog(null);
@@ -222,15 +295,34 @@ export function App() {
   const createNew = async () => {
     const creator = project?.spec.meta.creator || (await getCreatorName());
     const p = blankProject(tab?.url ?? '', creator);
-    setLastPick({});
+    resetView();
     commit(p);
     await saveProject(p);
   };
 
   if (!project) return <div class="loading">{t.loading}</div>;
   const { spec } = project;
+  const codeText = directCode?.text ?? parseTranslatorFile(runnable).code.replace(/^\n+/, '');
+  const result = engineState.status === 'done' ? engineState.result : null;
+  const claudeContext: ClaudeContext = {
+    label: spec.meta.label,
+    target: spec.meta.target,
+    notUnderstood: directCode ? describeWarnings(directCode.warnings) : undefined,
+    url: tab?.url,
+    result: result ? JSON.stringify({ ...result, log: result.log.slice(-30) }, null, 1).slice(0, 20_000) : undefined,
+    tests: failedTests,
+  };
+  const codeApi: CodeApi | null = directCode
+    ? {
+        text: directCode.text,
+        info: directCode.info,
+        show: (start, end) => setTarget((x) => ({ start, end, n: (x?.n ?? 0) + 1 })),
+        explain: (b) => setQuestion((x) => ({ action: 'explain', selection: { line: lineOf(directCode.text, b.start), text: directCode.text.slice(b.start, b.end) }, n: (x?.n ?? 0) + 1 })),
+      }
+    : null;
 
   return (
+    <CodeContext.Provider value={codeApi}>
     <div class="app">
       <header class="topbar">
         <strong title={spec.meta.label}>{spec.meta.label || t.appTitle}</strong>
@@ -262,6 +354,7 @@ export function App() {
 
       <Section title={t.secItem} open badge={evaluation?.variant != null ? <span class="count">{t.variantOnPage(evaluation.variant)}</span> : null}>
         <ItemTypeControls spec={spec} updateSpec={updateSpec} evaluation={evaluation} page={page} tabId={tab?.id} pickApi={pickApi} />
+        {directCode && directCode.info.types.length > 1 && !spec.typeRules.length && <p class="hint">{t.typesInCode(directCode.info.types.map(itemTypeLabel).join(', '))}</p>}
         <label class="check">
           <input type="checkbox" checked={spec.useEM} onChange={(e) => updateSpec((s) => { s.useEM = (e.target as HTMLInputElement).checked; })} />
           {t.useEM}
@@ -279,8 +372,26 @@ export function App() {
 
       <DetectSection spec={spec} tab={tab} evaluation={evaluation} updateSpec={updateSpec} pickApi={pickApi} />
       <PreviewSection spec={spec} evaluation={evaluation} engineState={engineState} />
-      <TestsSection project={project} tabUrl={tab?.url ?? null} evaluation={evaluation} engineState={engineState} code={code} updateProject={updateProject} />
-      <CodeSection project={project} code={code} updateProject={updateProject} />
+      <TestsSection key={spec.meta.translatorID} onFailures={setFailedTests} project={project} tabUrl={tab?.url ?? null} evaluation={evaluation} engineState={engineState} code={code} updateProject={updateProject} />
+      <CodeSection project={project} code={code} text={codeText} target={target} updateProject={updateProject} setMode={setMode} setText={setCodeText} editGenerated={editGenerated} />
+      {undo && undo.after === codeText && (
+        <div class="undo">
+          <button type="button" onClick={() => { setCodeText(undo.before); setUndo(null); }}>{t.undoSuggestion}</button>
+        </div>
+      )}
+      <ClaudeSection
+        key={`claude-${spec.meta.translatorID}`}
+        code={codeText}
+        context={claudeContext}
+        readPage={async () => (tab ? ((await pageHtml(tab.id))?.html ?? null) : null)}
+        understood={(text) => {
+          const r = readCode({ text, header: project.code?.header ?? null, opened: text }, spec).code;
+          return { info: r.info, error: r.error?.message };
+        }}
+        onApply={(text) => { setUndo({ before: codeText, after: text }); setCodeText(text); }}
+        question={question}
+        hasProblem={!!result?.error || failedTests.length > 0}
+      />
 
       {/* Appropriate Legal Notices (AGPL-3.0 § 0 and § 5 d) */}
       <footer class="legal">
@@ -294,13 +405,22 @@ export function App() {
       {dialog === 'projects' && (
         <ProjectsDialog
           currentId={spec.meta.translatorID}
-          onChoose={(p) => { setLastPick({}); commit(p); setDialog(null); }}
+          onChoose={(p) => { resetView(); commit(p); setDialog(null); }}
           onClose={() => setDialog(null)}
         />
       )}
+      {refusal && (
+        <div class="toast" role="alert">
+          <span>{refusal}</span>
+          <button type="button" class="close" title={t.close} onClick={() => setRefusal(null)}>×</button>
+        </div>
+      )}
     </div>
+    </CodeContext.Provider>
   );
 }
+
+const withoutIds = (spec: TranslatorSpec) => JSON.stringify(spec, (k, v) => (k === 'id' || k === 'meta' || k === 'testUrls' ? undefined : v));
 
 // ---------------------------------------------------------------------------
 
@@ -313,7 +433,12 @@ function ImportBanner({ info, onClose }: { info: NonNullable<Project['importInfo
         <strong>{info.source}</strong> · {info.origin === 'embedded' ? t.importedEmbedded : t.importedParsed}
       </p>
       {!info.complete && <p>{t.importIncomplete}</p>}
-      {lines.length > 0 && <ul>{lines.map((l) => <li>{l}</li>)}</ul>}
+      {lines.length > 0 && (
+        <details>
+          <summary>{t.importNotShown}</summary>
+          <ul>{lines.map((l) => <li>{l}</li>)}</ul>
+        </details>
+      )}
     </div>
   );
 }
@@ -483,23 +608,39 @@ function DetectSection(props: {
           )}
         </>
       )}
+      <CustomCode kinds={['detection', 'searchResults']} />
     </Section>
   );
 }
 
-/** The translator file as it is downloaded: generated from the settings, or the original code kept. */
+/** The translator file as it is downloaded: generated from the settings, or the edited code. */
 function translatorFile(project: Project): string {
-  if (project.output.mode === 'preserve' && project.original) {
-    return buildPreservedFile(parseTranslatorFile(project.original), project.spec, project.tests);
+  if (project.output.mode === 'preserve' && project.code) {
+    return buildPreservedFile(asParsed(project.code), project.spec, project.tests);
   }
   return buildGeneratedFile(project.spec, { tests: project.tests, embedSpec: project.output.embedSpec });
 }
 
-function CodeSection(props: { project: Project; code: string; updateProject: (fn: (p: Project) => void) => void }) {
+function CodeSection(props: {
+  project: Project;
+  /** The whole file, as downloaded */
+  code: string;
+  /** The code without header and tests */
+  text: string;
+  target: EditorTarget | null;
+  updateProject: (fn: (p: Project) => void) => void;
+  setMode: (mode: Project['output']['mode']) => void;
+  setText: (text: string) => void;
+  editGenerated: () => void;
+}) {
   const { project, code } = props;
   const [show, setShow] = useState(false);
+  const [large, setLarge] = useState(false);
   const [copied, setCopied] = useState(false);
-  const preserve = project.output.mode === 'preserve' && !!project.original;
+  const direct = project.output.mode === 'preserve' ? project.code : undefined;
+  const preserve = !!direct;
+  // “Show in the code” opens the editor
+  useEffect(() => { if (props.target) setShow(true); }, [props.target?.n]);
 
   const download = () => {
     const url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
@@ -520,14 +661,14 @@ function CodeSection(props: { project: Project; code: string; updateProject: (fn
           <ul>{invalid.map((p) => <li class="mono">{p}</li>)}</ul>
         </div>
       )}
-      {project.original && (
+      {project.code && (
         <div class="radios">
           <label class="check">
-            <input type="radio" checked={!preserve} onChange={() => props.updateProject((p) => { p.output.mode = 'generate'; })} />
+            <input type="radio" checked={!preserve} onChange={() => props.setMode('generate')} />
             {t.modeGenerate}
           </label>
           <label class="check">
-            <input type="radio" checked={preserve} onChange={() => props.updateProject((p) => { p.output.mode = 'preserve'; })} />
+            <input type="radio" checked={preserve} onChange={() => props.setMode('preserve')} />
             {t.modePreserve}
           </label>
         </div>
@@ -556,7 +697,27 @@ function CodeSection(props: { project: Project; code: string; updateProject: (fn
         </button>
         <button type="button" onClick={() => setShow(!show)}>{show ? t.hideCode : t.showCode}</button>
       </div>
-      {show && <pre class="code">{code}</pre>}
+      {show && !direct && (
+        <>
+          <p class="hint">{t.editCodeHint}</p>
+          <div class="buttons"><button type="button" onClick={props.editGenerated}>{t.editCode}</button></div>
+          <pre class="code">{code}</pre>
+        </>
+      )}
+      {direct?.error && <p class="banner warn inline" role="alert">{t.codeSyntaxError(direct.error.message)}</p>}
+      {show && direct && (
+        <div class={`editor-frame ${large ? 'large' : ''}`}>
+          <div class="buttons">
+            <button type="button" class="small" onClick={() => setLarge(!large)}>{large ? t.shrink : t.enlarge}</button>
+            {direct.text !== direct.opened && (
+              <button type="button" class="small" onClick={() => confirm(t.confirmRestore) && props.setText(direct.opened)}>{t.restoreCode}</button>
+            )}
+          </div>
+          <CodeEditor key={project.spec.meta.translatorID} value={direct.text} onChange={props.setText} blocks={direct.info.blocks} error={direct.error} target={props.target} />
+          {direct.info.blocks.length > 0 && <p class="hint">{t.customLegend}</p>}
+        </div>
+      )}
+      <CustomCode kinds={['function', 'custom', 'topLevel']} />
       <p class="hint">{t.install}</p>
     </Section>
   );

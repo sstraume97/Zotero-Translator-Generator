@@ -20,6 +20,7 @@ Denne veiledningen beskriver hvordan utvidelsen installeres og brukes, og gjenno
    - [5.9 Forhåndsvisning](#59-forhåndsvisning)
    - [5.10 Testcaser](#510-testcaser)
    - [5.11 Kode](#511-kode)
+   - [5.12 Claude Code](#512-claude-code)
 6. [Prosjekter og lagring](#6-prosjekter-og-lagring)
 7. [Installere og teste translatoren i Zotero](#7-installere-og-teste-translatoren-i-zotero)
 8. [Sende inn til zotero/translators](#8-sende-inn-til-zoterotranslators)
@@ -495,7 +496,7 @@ Motoren gir mer enn den omtrentlige forhåndsvisningen i tidligere versjoner:
 - Felt fra Embedded Metadata (EM) vises, sammen med dine egne.
 - Zoteros egen behandling er med: `libraryCatalog` (katalog), `shortTitle` (kort tittel) laget fra tittelen, fjerning av felt som ikke finnes for elementtypen, og Zoteros egne utgaver av hjelpefunksjonene (datotolking, navnedeling, DOI/ISBN-rensing).
 - Feil som stopper lagringen i Zotero, vises som en oransje melding, f.eks. «No title specified for item» når tittelen mangler.
-- Med **Behold den opprinnelige koden** vises resultatet av den opprinnelige koden, også for håndskrevne translatorer med egne hjelpefunksjoner.
+- Med **Rediger koden** vises resultatet av koden slik den står, også egendefinert kode og egne hjelpefunksjoner.
 
 Meldinger over resultatet:
 
@@ -509,7 +510,7 @@ Meldinger over resultatet:
 
 Med typeregler gjelder forhåndsvisningen typen siden du står på, og merket i *Elementtype og grunnlag* viser hvilken regel som traff. Bytt til en side av en annen type for å kontrollere den.
 
-**Firefox** har ikke sandkassesider for utvidelser, og motoren trenger en slik side for å kjøre translatorkode. Der vises i stedet utvidelsens egen, omtrentlige forhåndsvisning av innstillingene, med merknaden «Omtrentlig». Den bruker forenklede hjelpefunksjoner, viser ikke felt fra EM og kan ikke vise resultatet av den opprinnelige koden i «behold»-modus.
+**Firefox** har ikke sandkassesider for utvidelser, og motoren trenger en slik side for å kjøre translatorkode. Der vises i stedet utvidelsens egen, omtrentlige forhåndsvisning av innstillingene, med merknaden «Omtrentlig». Den bruker forenklede hjelpefunksjoner, viser ikke felt fra EM og kan ikke vise hva egendefinert kode gjør.
 
 ### 5.10 Testcaser
 
@@ -563,11 +564,11 @@ Med typeregler viser første rad hvilken regel hver side traff. Etiketter i fakt
 
 | Innstilling | Beskrivelse | Standardverdi |
 |---|---|---|
-| **Generer koden fra innstillingene over** / **Behold den opprinnelige koden (oppdater bare hode og tester)** | Vises bare for prosjekter som er åpnet fra en eksisterende fil. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#5-to-måter-å-lagre-på). | Avhenger av hva som ble gjenkjent |
+| **Generer koden fra innstillingene over** / **Rediger koden** | Om koden lages fra innstillingene, eller redigeres direkte mens innstillingene endrer bare delene de viser. Vises når prosjektet er åpnet fra en fil, eller når du har begynt å redigere koden. Se [Redigere eksisterende translatorer](redigere-eksisterende.md#5-to-måter-å-lagre-på). | Avhenger av hva som ble gjenkjent |
 | **Bak inn innstillingene i filen, så den kan åpnes her igjen** | Legger innstillingene i en kommentarblokk i filen. Filen kan da åpnes i utvidelsen på en hvilken som helst maskin og redigeres videre uten tap. Blokken påvirker ikke hvordan Zotero kjører translatoren. Slå av for filer som skal sendes inn til zotero/translators. | På for nye prosjekter |
 | **Last ned .js** | Laster ned translatoren med navnet `Navn.js`. Tegn som ikke er tillatt i filnavn (`\ / : * ? " < > \|`), byttes ut med `_`. | – |
 | **Kopier** | Kopierer hele filen til utklippstavlen, f.eks. for å lime den inn i Scaffold. | – |
-| **Vis kode** / **Skjul kode** | Viser eller skjuler den ferdige filen. | Skjult |
+| **Vis kode** / **Skjul kode** | Viser eller skjuler koden. Med *Rediger koden* er dette en editor; ellers vises den ferdige filen, og knappen **Rediger koden** lar deg gå over til å skrive i den. | Skjult |
 
 Inneholder innstillingene regulære uttrykk som ikke er gyldige (i target, URL-mønster, typeregler, *Del på*, oppryddinger eller adressefiltre), vises en oransje advarsel øverst i seksjonen med de aktuelle mønstrene. Filen kan fortsatt lastes ned, men translatoren vil feile i Zotero når den kommer til et ugyldig mønster.
 
@@ -575,11 +576,15 @@ Inneholder innstillingene regulære uttrykk som ikke er gyldige (i target, URL-m
 
 Hva hver innstilling gir av kode, er beskrevet i [Referanse for generert kode](generert-kode.md).
 
+### 5.12 Claude Code
+
+Valgfri seksjon der Claude Code på din egen maskin kan forklare, analysere og rette koden. Den krever et lite program ved siden av nettleseren. Oppsett, bruk og hva som sendes, står i [Redigere eksisterende translatorer](redigere-eksisterende.md#7-claude-code).
+
 ## 6. Prosjekter og lagring
 
 - Hvert prosjekt lagres i utvidelsens egen lagring i nettleseren (`storage.local`), med translator-ID-en som nøkkel. Endringer lagres automatisk under et halvt sekund etter at du slutter å skrive.
 - Prosjektet som sist var åpent, åpnes igjen neste gang panelet åpnes.
-- Et prosjekt inneholder innstillingene, testcasene, lagringsmodus og, for åpnede translatorer, den opprinnelige filen og importmeldingen.
+- Et prosjekt inneholder innstillingene, testcasene, lagringsmodus og, for åpnede translatorer, koden, koden slik den ble åpnet, og importmeldingen.
 - Lagrede prosjekter vises under **☰**, sortert etter sist endret. 🗑 sletter prosjektet fra utvidelsen etter bekreftelse; translatorfiler du har lastet ned eller installert i Zotero, berøres ikke.
 - Åpnes en translator med samme ID som et lagret prosjekt, spør utvidelsen om det lagrede prosjektet skal erstattes.
 - Lagringen følger nettleserprofilen og synkroniseres ikke mellom maskiner. For å flytte et prosjekt: last ned filen med *Bak inn innstillingene i filen* på, og åpne den med **Åpne… → Fra fil** på den andre maskinen.
@@ -631,6 +636,7 @@ Panelet vises på norsk bokmål når nettleserens språk er norsk (bokmål, nyno
 Utvidelsen sender ingen data til andre enn:
 
 - **Zotero på egen maskin** (`127.0.0.1:23119`), bare når du åpner dialogen *Åpne…*. Adressen til siden du står på sendes for å finne translatorer som passer.
+- **Claude Code på egen maskin** (`127.0.0.1:23120`), bare hvis du har koblet det til. Claude Code sender spørsmålene videre til Anthropic når du bruker knappene i seksjonen. Se [hva som sendes](redigere-eksisterende.md#hva-som-sendes).
 - **GitHub** (`api.github.com` og `raw.githubusercontent.com`), bare når du søker i eller åpner en translator fra zotero/translators.
 - **Testsidene og nettstedene translatoren henter fra**, når du kjører tester, og når translatoren selv gjør forespørsler (f.eks. `requestDocument()` for en annen side). Dette er de samme forespørslene Zotero ville gjort.
 - **zotero.org** (`www.zotero.org/repo/code/…`), bare når translatoren laster en annen translator som ikke følger med utvidelsen, og Zotero ikke kjører på maskinen. Embedded Metadata og RDF følger med utvidelsen.

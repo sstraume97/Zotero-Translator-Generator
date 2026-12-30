@@ -3,15 +3,19 @@
 
 // Projects are kept in extension storage so work can be resumed later.
 
+import { defaultBridge, type BridgeSettings } from '@/lib/claude';
+import { openCode, type CodeState } from '@/lib/codeProject';
 import type { TestCase } from '@/lib/generator';
 import { migrateSpec, type TranslatorSpec } from '@/lib/model';
+import { parseTranslatorFile } from '@/lib/translatorFile';
 
 export interface Project {
   spec: TranslatorSpec;
   tests: TestCase[];
-  /** Raw file this project was opened from, used by the "keep original code" mode. */
-  original?: string;
+  /** The code when it is edited directly ('preserve'), or the file the project was opened from. */
+  code?: CodeState;
   importInfo?: { origin: 'embedded' | 'parsed'; warnings: string[]; complete: boolean; source: string };
+  /** 'generate': the code is made from the settings; 'preserve': the settings are read from the code. */
   output: { mode: 'generate' | 'preserve'; embedSpec: boolean };
   updatedAt: number;
 }
@@ -22,7 +26,16 @@ export async function loadProjects(): Promise<ProjectMap> {
   const { projects } = await browser.storage.local.get('projects');
   // Projects saved by earlier versions are brought up to the current spec format
   const map = (projects as ProjectMap) ?? {};
-  for (const p of Object.values(map)) p.spec = migrateSpec(p.spec);
+  for (const p of Object.values(map) as (Project & { original?: string })[]) {
+    p.spec = migrateSpec(p.spec);
+    // Before 0.6.0 the opened file was stored as it was, and could not be edited
+    if (p.original !== undefined) {
+      const opened = openCode(parseTranslatorFile(p.original), p.spec);
+      p.code = opened.code;
+      if (p.output.mode === 'preserve') p.spec = opened.spec;
+      delete p.original;
+    }
+  }
   return map;
 }
 
@@ -58,4 +71,13 @@ export async function getCreatorName(): Promise<string> {
 
 export async function setCreatorName(name: string): Promise<void> {
   await browser.storage.local.set({ creatorName: name });
+}
+
+export async function getBridge(): Promise<BridgeSettings> {
+  const { claudeBridge } = await browser.storage.local.get('claudeBridge');
+  return { ...defaultBridge(), ...(claudeBridge as Partial<BridgeSettings> | undefined) };
+}
+
+export async function setBridge(settings: BridgeSettings): Promise<void> {
+  await browser.storage.local.set({ claudeBridge: settings });
 }
