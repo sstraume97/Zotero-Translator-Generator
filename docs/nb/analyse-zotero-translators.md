@@ -1,5 +1,7 @@
 # Analyse av zotero/translators
 
+[English](../analysis-of-zotero-translators.md) · **Norsk**
+
 Hvilken logikk bruker håndskrevne translatorer, og hva bør utvidelsen kunne lese? Dette dokumentet oppsummerer en gjennomgang av alle web-translatorene i [zotero/translators](https://github.com/zotero/translators) (commit `7c0e263`, 25. desember 2026), gjort før arbeidet med 0.6.0. Funnene avgjorde hvilke mønstre importøren ble utvidet med.
 
 ## Materialet

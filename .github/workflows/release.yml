@@ -1,0 +1,70 @@
+name: Release
+
+# A tag such as v0.7.0 builds the packages and publishes them as a GitHub release.
+# Run by hand (Actions → Release → Run workflow), it only builds them, as a trial.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check that the tag matches the version, and write the release notes
+        run: node scripts/release-notes.mjs "$TAG" > release-notes.md
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      - run: npm ci
+      - run: npm run compile
+      - run: npm test
+      - run: npm run zip
+      - run: npm run zip:edge
+      - run: npm run zip:firefox
+      - name: Collect the packages
+        run: |
+          mkdir release
+          cp .output/*.zip release/
+          (cd release && sha256sum *.zip > SHA256SUMS.txt)
+          cat release/SHA256SUMS.txt
+          mv release-notes.md release/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Publish the release
+        run: |
+          # The release already exists if the tag was made on GitHub's release page
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release/*.zip release/SHA256SUMS.txt --clobber
+            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+              gh release edit "$TAG" --notes-file release/release-notes.md
+            fi
+          else
+            gh release create "$TAG" release/*.zip release/SHA256SUMS.txt --verify-tag --title "$TAG" --notes-file release/release-notes.md
+          fi

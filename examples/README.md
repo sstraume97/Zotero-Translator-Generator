@@ -1,15 +1,17 @@
-# Eksempler
+# Examples
 
-Translatorer laget med utvidelsen, med innbakte innstillinger. De gjenskaper translatorene for Regjeringen.no, Stortinget og Lovdata og viser funksjonene fra versjon 0.3.0 (typeregler, flere vedlegg, etikettkilder, alle treff, ignorerte elementer og reservekilder) og 0.5.0 (maler, tabeller, datoformatering, betingelser, personer og emneord fra én verdi med opprydding, og notater).
+**English** · [Norsk](README.nb.md)
 
-| Fil | Viser |
+Translators made with the extension, with embedded settings. They recreate the translators for three Norwegian websites, Regjeringen.no (the government), Stortinget (the parliament) and Lovdata (laws and court decisions), and show the features from version 0.3.0 (type rules, several attachments, label sources, all matches, ignored elements and fallback sources) and 0.5.0 (templates, tables, date formatting, conditions, people and tags from one value with clean-up, and notes). “Eksempel” in the names is Norwegian for “example”.
+
+| File | Shows |
 |---|---|
-| `Regjeringen.no (eksempel).js` | Elementtype fra metataggen `DC.Type` (bok, statutt, dokument, ellers nettside); felt per type; emneord fra kommaseparert metatagg; hoved-PDF, alle vedlegg for NOU, Word og EPUB; kort tittel bare når `DC.Title` har undertittel; utvalget som forfatter, hentet med regex fra beskrivelsen |
-| `Stortinget (eksempel).js` | Elementtype fra adressen, ellers ikke gjenkjent; referanse og sesjon med tankestrek; emneord fra gjentatte metatagger; PDF fra metatagg og lenker uten duplikater |
-| `Lovdata (eksempel).js` | Elementtype fra adressen (lov eller dom); full lovtittel satt sammen med mal, tabell og utskrevet dato; departementet som forfatter fra faktaboksen; sammendrag uten «Sist endret»; historikk fra alle endringsavsnitt. For dommer: domstol fra koden i adressen via tabell, dommere delt og ryddet, stikkord som emneord og henvisningene som notat |
+| `Regjeringen.no (eksempel).js` | Item type from the meta tag `DC.Type` (book, statute, document, otherwise web page); fields per type; tags from a comma-separated meta tag; main PDF, all appendices for official reports (NOU), Word and EPUB; short title only when `DC.Title` has a subtitle; the committee as author, extracted from the description with a regex |
+| `Stortinget (eksempel).js` | Item type from the address, otherwise not detected; reference and session with an en dash; tags from repeated meta tags; PDF from a meta tag and links without duplicates |
+| `Lovdata (eksempel).js` | Item type from the address (act or court decision); full act title put together with a template, a table and a written-out date; the ministry as author from the fact box; summary without “Sist endret” (last changed); history from all amendment paragraphs. For court decisions: the court from the code in the address through a table, judges split and cleaned, keywords as tags and the references as a note |
 
-**Bruk:** åpne filen i utvidelsen med **Åpne… → Fra fil**, og arbeid videre med den. Filene har egne translator-ID-er og navn med «(eksempel)», så de erstatter ikke eksisterende translatorer i Zotero.
+**Use:** open the file in the extension with **Open… → From file**, and continue working on it. The files have their own translator IDs and names with “(eksempel)”, so they do not replace existing translators in Zotero.
 
-Hva eksemplene dekker og ikke dekker sammenlignet med de håndskrevne translatorene, står i [Støtte og veikart](../docs/stotte-og-veikart.md#2-tre-eksempler-regjeringenno-stortinget-og-lovdata).
+What the examples cover and do not cover compared with the hand-written translators is described in [Support and roadmap](../docs/support-and-roadmap.md#2-three-examples-regjeringenno-stortinget-and-lovdata).
 
-Innstillingene står i `tests/exampleSpecs.ts`, og filene lages fra `tests/examples.test.ts` med `BUILD_EXAMPLES=1 npx vitest run tests/examples.test.ts`.
+The settings are in `tests/exampleSpecs.ts`, and the files are made from `tests/examples.test.ts` with `BUILD_EXAMPLES=1 npx vitest run tests/examples.test.ts`.

@@ -1,6 +1,8 @@
 # Støtte og veikart
 
-Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.6.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
+[English](../support-and-roadmap.md) · **Norsk**
+
+Dette dokumentet viser hvilke deler av Zoteros translatorsystem utvidelsen dekker (versjon 0.7.0), hvordan tre reelle translatorer lar seg gjenskape, og hva som bør utvikles videre. Beskrivelsen av selve Zotero-systemet står i [Zoteros translatorer: det som støttes](zotero-translatorer.md).
 
 **Tegnforklaring:** ✅ støttet · 🟡 delvis støttet · ❌ ikke støttet · 🔒 bevares uendret, men kan ikke redigeres i panelet.
 
@@ -124,7 +126,7 @@ Tabellene viser hva som kan stilles inn i panelet. Alt annet i en web-translator
 
 ## 2. Tre eksempler: Regjeringen.no, Stortinget og Lovdata
 
-Translatorene Regjeringen.no, Stortinget og Lovdata (Sondre Bogen-Straume, 2026) er skrevet for hånd og bruker flere dokumenttyper og flere vedlegg. De var utgangspunktet for 0.3.0 (flere typer og vedlegg) og 0.5.0 (maler, tabeller, personer med opprydding, notater). Oppsett som gjenskaper dem, ligger i [`examples/`](../examples/) og kan åpnes i utvidelsen. De er testet mot testsider med samme struktur og mot de ekte nettstedene (september 2026).
+Translatorene Regjeringen.no, Stortinget og Lovdata (Sondre Bogen-Straume, 2026) er skrevet for hånd og bruker flere dokumenttyper og flere vedlegg. De var utgangspunktet for 0.3.0 (flere typer og vedlegg) og 0.5.0 (maler, tabeller, personer med opprydding, notater). Oppsett som gjenskaper dem, ligger i [`examples/`](../../examples/) og kan åpnes i utvidelsen. De er testet mot testsider med samme struktur og mot de ekte nettstedene (september 2026).
 
 ### Regjeringen.no
 
@@ -224,6 +226,13 @@ Prioriteringen bygger på hva eksemplene over mangler, og på hva som gir mest k
 | Egendefinert kode vises og kan redigeres i panelet | ✅ Kodeeditor, og liste i hver seksjon |
 | Claude Code forklarer, analyserer og retter kode | ✅ Gjennom et lite program på egen maskin |
 
+### 0.7.0: Offentlig utgivelse (utgitt)
+
+| Tiltak | Status |
+|---|---|
+| Panelet og dokumentasjonen på engelsk og norsk, med språkvalg | ✅ |
+| Ferdige pakker under Releases, bygd automatisk | ✅ |
+
 ### Neste
 
 Analysen peker på disse som de vanligste gjenstående hindrene:
@@ -239,5 +248,5 @@ Analysen peker på disse som de vanligste gjenstående hindrene:
 - `Zotero.monitorDOMChanges` for sider som bygges med JavaScript.
 - Zoteros motor i Firefox, f.eks. i en egen fane med sidens innhold eller i Zotero desktop via connector-serveren.
 - Eksport klar for pull request til zotero/translators (uten innstillingsblokk, med sjekkliste etter `verify-translator`).
-- Publisering i Chrome Web Store, Microsoft Edge Add-ons og addons.mozilla.org (krever offentlig kildekode etter AGPL).
+- Publisering i Chrome Web Store, Microsoft Edge Add-ons og addons.mozilla.org (se [Utviklerveiledning](utvikling.md#nettleserbutikkene)).
 - Synkronisering av prosjekter mellom maskiner.

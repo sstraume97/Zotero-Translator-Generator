@@ -1,6 +1,12 @@
 # Feilsøking og spørsmål
 
+[English](../troubleshooting.md) · **Norsk**
+
 ## Panelet og siden
+
+### Panelet er på feil språk
+
+Velg språk nederst i panelet. Se [Språk](brukerveiledning.md#9-språk).
 
 ### «Utvidelsen kan ikke lese denne siden»
 
@@ -12,15 +18,15 @@ I **Firefox** vises meldingen også første gang, fordi tilgang til nettsider m�
 
 Nettleseren leser ikke inn et nytt bygg av en utpakket utvidelse av seg selv. Gamle og nye filer kan da blandes, og panelet kan miste kontakten med siden. Gjør dette i rekkefølge:
 
-1. Kontroller at bygget er ferdig og uten feil (`npm run build:edge` eller tilsvarende).
+1. Kontroller at den nye pakken er pakket ut i samme mappe som den gamle, eller at bygget er ferdig og uten feil (`npm run build:edge` eller tilsvarende).
 2. Åpne `edge://extensions` (eller `chrome://extensions`) og klikk **Last inn på nytt** (↻) på Zotero Translator Generator. Står det en rød **Feil**-knapp, klikk på den og noter meldingen.
-3. Kontroller at versjonsnummeret på utvidelsessiden stemmer med versjonen i `package.json` og øverst i [CHANGELOG.md](../CHANGELOG.md). Er det feil versjon, peker utvidelsen på en annen mappe enn den som ble bygget.
+3. Kontroller at versjonsnummeret på utvidelsessiden stemmer med den nyeste versjonen i [endringsloggen](CHANGELOG.md). Er det feil versjon, peker utvidelsen på en annen mappe enn den du oppdaterte.
 4. Lukk sidepanelet og åpne det på nytt.
 5. Last inn nettsiden du arbeider med på nytt (F5).
 
 Versjonsnummeret vises også nederst i panelet. Står det fortsatt en eldre versjon der etter punkt 2–4, er den nye versjonen ikke lastet inn.
 
-I **Firefox** må en midlertidig utvidelse lastes inn på nytt fra `about:debugging` etter hvert bygg.
+I **Firefox** må en midlertidig utvidelse lastes inn på nytt fra `about:debugging` etter hver oppdatering.
 
 ### Panelet viser ikke siden jeg står på
 

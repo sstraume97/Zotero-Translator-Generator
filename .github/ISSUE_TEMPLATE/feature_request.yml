@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest something new, or a change to how something works
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Support and roadmap](https://github.com/sstraume97/Zotero-Translator-Generator/blob/main/docs/support-and-roadmap.md) shows what exists and what is planned. You can write in English or Norwegian.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task or problem, rather than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help?
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples
+      description: Pages or translators where you need this.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today?

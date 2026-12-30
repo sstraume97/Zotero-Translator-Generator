@@ -1,6 +1,8 @@
 # Utviklerveiledning
 
-Dette dokumentet beskriver hvordan utvidelsen er bygd opp, og hvordan den videreutvikles og testes.
+[English](../development.md) · **Norsk**
+
+Dette dokumentet beskriver hvordan utvidelsen er bygd opp, og hvordan den videreutvikles og testes. Hvordan du sender inn endringer, står i [Bidra](CONTRIBUTING.md).
 
 ## Innhold
 
@@ -35,6 +37,8 @@ Dette dokumentet beskriver hvordan utvidelsen er bygd opp, og hvordan den videre
 | Tester | [Vitest](https://vitest.dev) 5 og [happy-dom](https://github.com/capricorn86/happy-dom) | happy-dom gir DOM i Node. |
 
 ## 2. Kom i gang
+
+Krever [Node.js](https://nodejs.org/) 22.12 eller nyere.
 
 ```bash
 npm install          # kjører også «wxt prepare», som genererer .wxt/ med typer
@@ -262,7 +266,7 @@ Klienten for Zotero og GitHub, se [kapittel 8](#8-zotero-og-github).
 
 ### `src/lib/i18n.ts`
 
-Alle tekster i grensesnittet, på engelsk (`en`) og norsk bokmål (`nb`). `nb` er typet mot `en`, så TypeScript avviser manglende nøkler. `t` er en proxy som slår opp i valgt språk; `setLanguage` kalles i `main.tsx`.
+Alle tekster i grensesnittet, på engelsk (`en`) og norsk bokmål (`nb`). `nb` er typet mot `en`, så TypeScript avviser manglende nøkler. `t` er en proxy som slår opp i valgt språk. `resolveLanguage(valg, nettleserspråk)` gir språket, og `applyLanguage` i `sidepanel/language.ts` setter det for panelet og skjemaet, ved start og når brukeren velger et annet.
 
 ### `src/lib/messages.ts`
 
@@ -286,7 +290,8 @@ Typer for meldingene mellom panel og innholdsskript.
 | `sidepanel/OpenDialog.tsx` | Dialogen *Åpne…*. |
 | `sidepanel/components.tsx` | `Section`, `Field`, `Count`, `SelectorInput`, `Alternatives`. |
 | `sidepanel/tab.ts` | Kommunikasjon med fanen: `activeTab`, `ensureContent`, `pick`, `evaluateSpec`, `pageInfo`, `pageHtml`, `highlight`, og `loadInTab` for tester med *Vent på skript*. |
-| `sidepanel/store.ts` | Prosjektlagring, med migrering ved lasting. |
+| `sidepanel/store.ts` | Prosjektlagring, med migrering ved lasting, og innstillingene for panelet. |
+| `sidepanel/language.ts` | Setter språket i panelet. |
 | `sidepanel/style.css` | Stiler med lyst og mørkt tema (`prefers-color-scheme`). |
 
 ## 5. Datamodellen
@@ -374,7 +379,7 @@ Panelet sender meldinger til innholdsskriptet med `tabs.sendMessage` (`PanelToCo
 | `{ type: 'evaluate', spec }` | `Evaluation` eller `{ error }` | Treff og verdier per felt, og forhåndsvisning i Firefox. |
 | `{ type: 'pageHtml' }` | `PageHtml` | Adressen og sidens HTML slik den er nå (etter at sidens skript har kjørt), uten utvidelsens overlegg. Sendes til motoren. |
 | `{ type: 'highlight', selector }` | `true` | Markerer treff med blå ramme; tom selektor fjerner markeringen. |
-| `{ type: 'pick', requestId, mode }` | `true` | Starter elementvelgeren (`mode`: `'single'` eller `'similar'`). |
+| `{ type: 'pick', requestId, mode, hint }` | `true` | Starter elementvelgeren (`mode`: `'single'` eller `'similar'`). `hint` er hjelpeteksten nederst på siden, på språket i panelet. |
 | `{ type: 'cancelPick' }` | `true` | Avbryter elementvelgeren. |
 
 Resultatet av elementvelgeren kommer tilbake som egen melding med `runtime.sendMessage` (`ContentToPanel`), fordi brukeren kan bruke lang tid:
@@ -399,6 +404,7 @@ Resultatet av elementvelgeren kommer tilbake som egen melding med `runtime.sendM
 | `projects` | `Record<translatorID, Project>` |
 | `currentId` | ID-en til prosjektet som sist var åpent |
 | `creatorName` | Sist brukte navn i *Ditt navn* |
+| `language` | Språkvalget: `auto`, `en` eller `nb` |
 | `claudeBridge` | Tilkoblingskode, port, modell og om siden skal sendes med |
 
 ```ts
@@ -450,6 +456,8 @@ npm test
 | `tests/partial.test.ts` | Delvis redigering: at bare verdien som endres, skrives om; legge til og fjerne felt, hjelpefunksjoner og tabeller; avvisninger; Windows-linjeskift; mønstrene fra 0.6.0; XPath. |
 | `tests/claude.test.ts` | Tolkning og innsetting av forslag, og broen med en etterligning av Claude Code: tilgang, feil og avbrudd. |
 | `tests/corpus.test.ts` | Importøren og delvis redigering på alle web-translatorene i zotero/translators. Hoppes over uten `ZOTERO_TRANSLATORS=<klone>`; se [analysen](analyse-zotero-translators.md#kontroll). |
+| `tests/i18n.test.ts` | Språkvalget, og at begge språkene har de samme tekstene. |
+| `tests/docs.test.ts` | At lenker og ankere i dokumentasjonen virker, og at hvert dokument finnes på begge språk. |
 | `tests/selector.test.ts` | Filtrering av klasser; entydige og generaliserte selektorer; kandidater; metatagger. |
 | `tests/features.test.ts` | Funksjonene fra 0.5.0: maler (også valgfrie deler), tabeller (behold/tom, navnekollisjoner), datoformatering, JSON-LD (`@graph`, lister, ugyldig JSON), betingelser (også negert), personer og emneord fra én verdi med opprydding, notater (escaping, flere notater), kilder som ikke er valgt ennå, migrering fra versjon 2. Kjører koden i sandkassen, sammenligner med forhåndsvisningen og tester rundturen med og uten EM på ett samleoppsett med testsiden `jsonld.html`. |
 | `tests/robustness.test.ts` | Selektorsjekken: hvilke selektorer som tas med, treff per side, «Gjelder for», ugyldige selektorer og etiketter. |
@@ -457,7 +465,7 @@ npm test
 | `tests/harness.ts` | Et minimalt Zotero-sandkassemiljø: `Zotero.Item`, `text`, `attr`, `ZU` (fra `zu.ts`), `Zotero.selectItems`, `requestDocument` (fra fixturer) og en etterligning av Embedded Metadata. Kjører generert kode med `new Function` og samler lagrede elementer. |
 | `tests/specs.ts` | Et felles eksempeloppsett for en rapportside, og hjelperne `field()` og `sel()`. |
 | `tests/exampleSpecs.ts` | Oppsettene for Regjeringen.no, Stortinget og Lovdata, delt av `examples.test.ts` og `robustness.test.ts`. |
-| `tests/fixtures/` | `report.html` (enkeltside), `list.html` (listeside), `jsonld.html` (JSON-LD med `@graph`), testsider med samme struktur som regjeringen.no (NOU, rundskriv, nyhet), stortinget.no (innstilling) og lovdata.no (lov), og `lovdata-dom.html`, et forkortet utdrag av HR-2021-2580-A fra lovdata.no (rettsavgjørelser er ikke vernet etter åndsverkloven § 14). |
+| `tests/fixtures/` | `report.html` (enkeltside), `list.html` (listeside), `jsonld.html` (JSON-LD med `@graph`), testsider med samme struktur som regjeringen.no (NOU, rundskriv, nyhet), stortinget.no (innstilling) og lovdata.no (lov), og `lovdata-dom.html`, et forkortet utdrag av HR-2021-2580-A fra lovdata.no (rettsavgjørelser er ikke vernet etter åndsverkloven § 14; sammendraget er skrevet for testen). |
 
 **Kontroller utover enhetstestene.** Før større endringer i generatoren er det nyttig å:
 
@@ -490,6 +498,7 @@ zotero/translators har verktøy og agent-skills (`.agent/skills/`) for å unders
 | `npm run update-schema` | Henter `schema.json` fra [zotero/zotero-schema](https://github.com/zotero/zotero-schema) og skriver et nedkortet utdrag til `src/assets/schema.json`. Tar valgfritt en lokal fil: `node scripts/update-schema.mjs sti/til/schema.json`. Språkene som tas med, står i `LOCALES` i skriptet. |
 | `npm run update-engine` | Henter Zoteros motor på nytt: kloner zotero/translate (med zotero/utilities) og zotero/translators, og kopierer skriptene til `public/engine/zotero/`, testsammenligningen til `src/vendor/zotero/`, og skjemaet (siste fra zotero/zotero-schema, bare engelsk), datoformatene, Embedded Metadata og RDF til `data.js`. Commit-ene står i `public/engine/zotero/VERSIONS.json`. Tar valgfritt lokale kloner: `node scripts/update-engine.mjs <translate> <translators> [schema.json]`. Kommer det nye skript i zotero/translate, må listen `SCRIPTS` i skriptet og `public/engine.html` oppdateres i samme rekkefølge som `example/index.html`. |
 | `npm run lint-examples -- <sti>` | Kopierer filene i `examples/` inn i en klone av zotero/translators, kjører deres ESLint-oppsett og fjerner filene igjen. |
+| `node scripts/release-notes.mjs [tagg]` | Skriver teksten til en utgivelse, fra endringsloggen på begge språk. Feiler hvis taggen ikke stemmer med versjonen. |
 | `node scripts/make-icons.mjs` | Tegner ikonene (16, 32, 48, 96 og 128 px) til `public/icon/`, uten avhengigheter. |
 
 ## 11. Bygge og publisere
@@ -498,7 +507,8 @@ zotero/translators har verktøy og agent-skills (`.agent/skills/`) for å unders
 npm run build          # .output/chrome-mv3
 npm run build:edge     # .output/edge-mv3
 npm run build:firefox  # .output/firefox-mv3
-npm run zip            # .output/*-chrome.zip, for Chrome Web Store / Edge Add-ons
+npm run zip            # .output/*-chrome.zip, for Chrome Web Store
+npm run zip:edge       # .output/*-edge.zip, for Microsoft Edge Add-ons
 npm run zip:firefox    # .output/*-firefox.zip og kildekodearkiv, for addons.mozilla.org
 ```
 
@@ -506,7 +516,13 @@ npm run zip:firefox    # .output/*-firefox.zip og kildekodearkiv, for addons.moz
 - **Firefox:** utvidelses-ID-en er `zotero-translator-generator@sstraume97.github.io` (`browser_specific_settings.gecko.id` i `wxt.config.ts`). Laveste versjon er 128. `data_collection_permissions` er satt til `none`, som addons.mozilla.org krever for nye utvidelser.
 - **Manifestets beskrivelse** er lokalisert i `public/_locales/{en,nb}/messages.json`.
 - **Firefox-bygget** er uten motoren (`public/engine*` og `engine-main.js`), se [Zoteros motor](#zoteros-motor).
+- **Lisenser:** `wxt.config.ts` legger `LICENSE.txt` og `THIRD-PARTY-LICENSES.txt` (laget fra `package-lock.json`) i hvert bygg.
 - **CI:** `.github/workflows/ci.yml` kjører typesjekk, tester og bygg for Chrome og Firefox ved push til `main` og i pull requests. Jobben `lint-examples` kjører zotero/translators' ESLint-oppsett på `examples/`.
+- **Utgivelser:** `.github/workflows/release.yml`, se [Slik lages en ny versjon](#slik-lages-en-ny-versjon).
+
+### Nettleserbutikkene
+
+Pakkene fra en utgivelse kan lastes opp i Chrome Web Store, Microsoft Edge Add-ons og addons.mozilla.org. Det gjøres for hånd og er ikke gjort ennå. addons.mozilla.org ber også om kildekoden (`*-sources.zip`), fordi koden er bygd og komprimert.
 
 ## 12. Versjoner og utgivelser
 
@@ -526,31 +542,35 @@ Versjonsnummeret har én kilde: `version` i `package.json`. WXT skriver det inn 
 
 ### Endringslogg
 
-Alle vesentlige endringer føres i [CHANGELOG.md](../CHANGELOG.md) etter [Keep a Changelog](https://keepachangelog.com/no/1.1.0/). Endringer føres under *Ikke utgitt* etter hvert som de gjøres, gruppert som *Lagt til*, *Endret*, *Rettet*, *Fjernet* og *Sikkerhet*.
+Alle vesentlige endringer føres i [endringsloggen](CHANGELOG.md), på engelsk i `CHANGELOG.md` og på norsk i `docs/nb/CHANGELOG.md`, etter [Keep a Changelog](https://keepachangelog.com/no/1.1.0/). Endringer føres under *Ikke utgitt* etter hvert som de gjøres, gruppert som *Lagt til*, *Endret*, *Rettet*, *Fjernet* og *Sikkerhet*.
 
 ### Slik lages en ny versjon
 
-1. Flytt punktene under *Ikke utgitt* i `CHANGELOG.md` til en ny overskrift med versjonsnummer og dato, oppdater sammenligningslenkene nederst i filen, og commit.
-2. Øk versjonen. Kommandoen oppdaterer `package.json` og `package-lock.json`, committer og lager taggen `vX.Y.Z`:
+1. Flytt punktene under *Ikke utgitt* i begge endringsloggene til en ny overskrift med versjonsnummer og dato, og oppdater sammenligningslenkene nederst i filene.
+2. Øk versjonen i `package.json` og `package-lock.json`:
 
    ```bash
-   npm version patch    # eller minor / major
+   npm version minor --no-git-tag-version    # eller patch / major
    ```
 
-3. Send commit og tagg til GitHub:
+3. Kontroller teksten til utgivelsen:
 
    ```bash
-   git push --follow-tags
+   node scripts/release-notes.mjs
    ```
 
-4. Bygg pakkene som skal distribueres:
+4. Commit, og få endringen inn i `main`.
+5. Merk versjonen på `main`. Enten med git:
 
    ```bash
-   npm run zip
-   npm run zip:firefox
+   git tag v0.7.0 && git push origin v0.7.0
    ```
 
-Kontroller til slutt at versjonsnummeret i bunnlinjen i panelet og på utvidelsessiden i nettleseren stemmer med den nye versjonen.
+   eller på GitHub: **Releases → Draft a new release**, skriv `v0.7.0` som ny tagg på `main`, la teksten stå tom og velg **Publish release**.
+
+Taggen starter arbeidsflyten `release.yml`. Den kontrollerer at taggen stemmer med versjonen, kjører typesjekk og tester, bygger pakkene for Chrome, Edge og Firefox og kildekodearkivet, og publiserer dem med sjekksummer og teksten fra endringsloggen. Arbeidsflyten kan også startes for hånd under **Actions → Release → Run workflow**. Da bygges pakkene uten at noe publiseres.
+
+Kontroller til slutt at versjonsnummeret nederst i panelet stemmer med den nye versjonen.
 
 ### Utviklingsbygg
 
@@ -567,7 +587,7 @@ Mellom versjoner beholder utviklingsbygg samme versjonsnummer. Når du laster et
 5. `mapping.tsx`: legg til i `TRANSFORMS` (og i UI-et for eventuelle innstillinger).
 6. `i18n.ts`: tekster på begge språk.
 7. Tester: legg transformen inn i en generator-test som kjører koden, og i rundturtesten.
-8. Dokumentasjon: `brukerveiledning.md` (5.3), `generert-kode.md` (5) og eventuelt `redigere-eksisterende.md` (6).
+8. Dokumentasjon på begge språk: brukerveiledningen (5.3), referansen for generert kode (6) og eventuelt redigering av eksisterende translatorer (6).
 
 ### Ny kildetype eller nytt attributt
 
@@ -587,7 +607,7 @@ Eksempler: `fillTemplate`, `formatDate` og `getJSONLD`.
 
 ### Nytt språk i grensesnittet
 
-1. Legg til et nytt objekt av typen `Strings` i `i18n.ts`, og utvid `setLanguage`.
+1. Legg til et nytt objekt av typen `Strings` i `i18n.ts`, legg det til i `Language`, `strings` og `resolveLanguage`, og i listen nederst i `App.tsx`.
 2. Legg språkkoden til `LOCALES` i `scripts/update-schema.mjs`, kjør `npm run update-schema`, og utvid `setSchemaLocale`.
 3. Legg til `public/_locales/<kode>/messages.json`.
 
@@ -605,11 +625,12 @@ Eksempler: `fillTemplate`, `formatDate` og `getJSONLD`.
 - **Generert kode** skal følge zotero/translators: tabulatorinnrykk, enkle anførselstegn, strukturen i `.bin/templates/web.js`, ingen utdaterte funksjoner (`ZU.doGet`, `ZU.processDocuments`).
 - **Generator og forhåndsvisning** skal gi samme resultat; testen «produces code that yields the same item as the live preview» skal alltid passere.
 - **Importøren** skal kunne lese alt generatoren lager, uten advarsler.
+- **Dokumentasjonen** er på engelsk i `docs/` og på norsk i `docs/nb/`. Engelsk er primærspråket, og kapitlene er de samme i begge.
 - **Linjeskift** er LF i repoet (`.gitattributes`).
 
 ## 15. Lisens og tredjepartsinnhold
 
-Utvidelsen er lisensiert under GNU Affero General Public License, versjon 3 eller senere (AGPL-3.0-or-later), samme lisens som Zotero. Den fullstendige lisensteksten står i [LICENSE](../LICENSE).
+Utvidelsen er lisensiert under GNU Affero General Public License, versjon 3 eller senere (AGPL-3.0-or-later), samme lisens som Zotero. Den fullstendige lisensteksten står i [LICENSE](../../LICENSE).
 
 **Lisensmerknader.** Følgende er på plass, og skal holdes ved like:
 
@@ -624,7 +645,9 @@ Utvidelsen er lisensiert under GNU Affero General Public License, versjon 3 elle
 - Sidepanelet viser nederst en merknad med opphavsrett, at programmet gis uten garanti, lisensen og lenke til kildekode og lisens («Appropriate Legal Notices», AGPL § 0 og § 5 d).
 - `package.json` har `"license": "AGPL-3.0-or-later"`.
 
-**Distribusjon.** AGPL krever at mottakere av programmet kan få tilgang til den tilsvarende kildekoden (§ 6). Publiseres utvidelsen (f.eks. i en nettleserbutikk), må kildekoden være tilgjengelig for mottakerne, f.eks. ved at GitHub-repoet er offentlig eller ved at kildekodearkivet (`npm run zip:firefox` lager et) gjøres tilgjengelig. Lenken i panelet peker på GitHub-repoet.
+**Distribusjon.** AGPL krever at mottakere av programmet kan få tilgang til den tilsvarende kildekoden (§ 6). Publiseres utvidelsen (f.eks. i en nettleserbutikk), må kildekoden være tilgjengelig for mottakerne, f.eks. ved at GitHub-repoet er offentlig eller ved at kildekodearkivet (`npm run zip:firefox` lager et) gjøres tilgjengelig. Kildekodearkivet følger med hver utgivelse, og lenken i panelet peker på GitHub-repoet.
+
+**Varemerker.** Zotero er et varemerke for Corporation for Digital Scholarship. Prosjektet er uavhengig og ikke tilknyttet eller godkjent av Zotero.
 
 **Tredjepartsinnhold:**
 

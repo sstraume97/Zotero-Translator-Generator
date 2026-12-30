@@ -24,8 +24,8 @@ export const schemaVersion = schema.version;
 
 let localeCode = 'en-US';
 
-export function setSchemaLocale(uiLang: string) {
-  localeCode = /^(nb|no|nn)\b/i.test(uiLang) ? 'nb-NO' : 'en-US';
+export function setSchemaLocale(language: 'en' | 'nb') {
+  localeCode = language === 'nb' ? 'nb-NO' : 'en-US';
 }
 
 function locale(): LocaleDef {

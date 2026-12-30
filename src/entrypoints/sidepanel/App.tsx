@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Evaluation } from '@/lib/evaluate';
 import { fileName, invalidPatterns, variantsOf } from '@/lib/generator';
-import { describeWarnings, t } from '@/lib/i18n';
+import { describeWarnings, t, type LanguageChoice } from '@/lib/i18n';
 import { importTranslator } from '@/lib/importer';
 import type { PageInfo, PickMode, PickedElement } from '@/lib/messages';
 import { escapeRegex, newSpec, uid, uuid, type TranslatorSpec } from '@/lib/model';
@@ -18,6 +18,7 @@ import { CodeContext, CustomCode, type CodeApi } from './custom';
 import { Section, Field, SelectorInput, Alternatives } from './components';
 import { allFieldsFor, CreatorsSection, FieldsSection } from './mapping';
 import { AttachmentsSection, NotesSection, TagsSection } from './files';
+import { applyLanguage } from './language';
 import { ItemTypeControls } from './rules';
 import { OpenDialog } from './OpenDialog';
 import { activeTab, cancelPick, ensureContent, evaluateSpec, pageHtml, pageInfo, pick } from './tab';
@@ -32,6 +33,7 @@ import {
   renameProject,
   saveProject,
   setCreatorName,
+  setLanguageChoice,
   type Project,
 } from './store';
 
@@ -65,7 +67,8 @@ function suggestUrlPattern(url: string): string {
   }
 }
 
-export function App() {
+export function App({ initialLanguage }: { initialLanguage: LanguageChoice }) {
+  const [language, setLanguage] = useState(initialLanguage);
   const [project, setProject] = useState<Project | null>(null);
   const [tab, setTab] = useState<TabState | null>(null);
   const [page, setPage] = useState<PageInfo | null>(null);
@@ -87,6 +90,13 @@ export function App() {
   // Updates can arrive after an await (element picking), so read the latest project from a ref
   const projectRef = useRef<Project | null>(null);
   projectRef.current = project;
+
+  const chooseLanguage = (choice: LanguageChoice) => {
+    applyLanguage(choice);
+    setLanguage(choice);
+    setRefusal(null);
+    void setLanguageChoice(choice);
+  };
 
   // --- project state -------------------------------------------------------
 
@@ -399,6 +409,16 @@ export function App() {
         <br />
         {t.legalNotice}{' '}
         <a href={REPO_URL} target="_blank" rel="noreferrer">{t.sourceAndLicense}</a>
+        <br />
+        {t.notAffiliated}
+        <label class="language">
+          {t.language}
+          <select value={language} onChange={(e) => chooseLanguage((e.target as HTMLSelectElement).value as LanguageChoice)}>
+            <option value="auto">{t.languageAuto}</option>
+            <option value="en" lang="en">English</option>
+            <option value="nb" lang="nb">Norsk bokmål</option>
+          </select>
+        </label>
       </footer>
 
       {dialog === 'open' && <OpenDialog tabUrl={tab?.url} onOpen={openRaw} onClose={() => setDialog(null)} />}
@@ -713,7 +733,7 @@ function CodeSection(props: {
               <button type="button" class="small" onClick={() => confirm(t.confirmRestore) && props.setText(direct.opened)}>{t.restoreCode}</button>
             )}
           </div>
-          <CodeEditor key={project.spec.meta.translatorID} value={direct.text} onChange={props.setText} blocks={direct.info.blocks} error={direct.error} target={props.target} />
+          <CodeEditor key={`${project.spec.meta.translatorID}-${t.languageCode}`} value={direct.text} onChange={props.setText} blocks={direct.info.blocks} error={direct.error} target={props.target} />
           {direct.info.blocks.length > 0 && <p class="hint">{t.customLegend}</p>}
         </div>
       )}
@@ -742,7 +762,7 @@ function ProjectsDialog(props: { currentId: string; onChoose: (p: Project) => vo
             <li class={p.spec.meta.translatorID === props.currentId ? 'current' : ''}>
               <button type="button" class="link" onClick={() => props.onChoose(p)}>
                 <strong>{p.spec.meta.label}</strong>
-                <span class="hint">{new Date(p.updatedAt).toLocaleString()}</span>
+                <span class="hint">{new Date(p.updatedAt).toLocaleString(document.documentElement.lang)}</span>
               </button>
               <button
                 type="button"
