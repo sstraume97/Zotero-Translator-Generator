@@ -21,7 +21,7 @@ Mer om installasjon og oppdatering står i [brukerveiledningen](docs/nb/brukerve
 
 ## Dokumentasjon
 
-Grundig dokumentasjon ligger i [`docs/`](docs/nb/README.md):
+Grundig dokumentasjon ligger på [nettstedet](https://sstraume97.github.io/Zotero-Translator-Generator/nb/) og i [`docs/`](docs/nb/README.md):
 
 - [Brukerveiledning](docs/nb/brukerveiledning.md): installasjon, arbeidsflyt og alle innstillinger
 - [Redigere eksisterende translatorer](docs/nb/redigere-eksisterende.md)
@@ -162,12 +162,14 @@ public/
   engine.html         sandkassesiden for motoren (Chrome/Edge)
   claude-bridge.mjs   programmet som kobler panelet til Claude Code på egen maskin
   engine/zotero/      Zoteros kode (zotero/translate, zotero/utilities, skjema, EM og RDF)
+site/                 forsiden, stilen og søket på nettstedet
 src/vendor/zotero/    sammenligningen fra Zoteros testkjører (test.mjs, diff.mjs)
 scripts/
   update-schema.mjs   henter nytt skjema fra zotero/zotero-schema
   update-engine.mjs   henter Zoteros motor på nytt
   lint-examples.mjs   kjører zotero/translators' ESLint på examples/
   release-notes.mjs   lager teksten til en utgivelse fra endringsloggen
+  build-site.mjs      bygger nettstedet fra dokumentasjonen
   make-icons.mjs      tegner ikonene
 ```
 

@@ -21,7 +21,7 @@ There is more about installing and updating in the [user guide](docs/user-guide.
 
 ## Documentation
 
-Thorough documentation is in [`docs/`](docs/README.md):
+Thorough documentation is on [the website](https://sstraume97.github.io/Zotero-Translator-Generator/) and in [`docs/`](docs/README.md):
 
 - [User guide](docs/user-guide.md): installation, workflow and all settings
 - [Editing existing translators](docs/editing-existing.md)
@@ -162,12 +162,14 @@ public/
   engine.html         the sandbox page for the engine (Chrome/Edge)
   claude-bridge.mjs   the program that connects the panel to Claude Code on your computer
   engine/zotero/      Zotero's code (zotero/translate, zotero/utilities, schema, EM and RDF)
+site/                 the front page, style and search of the website
 src/vendor/zotero/    the comparison from Zotero's test runner (test.mjs, diff.mjs)
 scripts/
   update-schema.mjs   fetches a new schema from zotero/zotero-schema
   update-engine.mjs   fetches Zotero's engine again
   lint-examples.mjs   runs zotero/translators' ESLint on examples/
   release-notes.mjs   writes the text of a release from the changelog
+  build-site.mjs      builds the website from the documentation
   make-icons.mjs      draws the icons
 ```
 
