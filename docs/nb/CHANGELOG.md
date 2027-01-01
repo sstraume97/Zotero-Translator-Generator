@@ -148,9 +148,9 @@ Første versjon.
 
 [Ikke utgitt]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.7.0...HEAD
 [0.7.0]: https://github.com/sstraume97/Zotero-Translator-Generator/releases/tag/v0.7.0
-[0.6.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/06bc8ea...46e81fe
-[0.5.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/86175ea...06bc8ea
-[0.4.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/76acead...86175ea
-[0.3.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/a213eb9...76acead
-[0.2.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/f6d83b9...a213eb9
-[0.1.0]: https://github.com/sstraume97/Zotero-Translator-Generator/tree/f6d83b9
+[0.6.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.5.0...a091c7e
+[0.5.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/sstraume97/Zotero-Translator-Generator/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/sstraume97/Zotero-Translator-Generator/tree/v0.1.0
