@@ -95,7 +95,7 @@ export function CodeEditor(props: {
   target: EditorTarget | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
-  const view = useRef<EditorView>();
+  const view = useRef<EditorView | undefined>(undefined);
   const latest = useRef(props);
   latest.current = props;
   /** Texts sent to the panel that have not come back as `value` yet */

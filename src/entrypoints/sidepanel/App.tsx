@@ -86,7 +86,7 @@ export function App({ initialLanguage }: { initialLanguage: LanguageChoice }) {
   const [undo, setUndo] = useState<{ before: string; after: string } | null>(null);
   const [failedTests, setFailedTests] = useState<string[]>([]);
   const [engineState, setEngineState] = useState<EngineState>({ status: 'starting' });
-  const saveTimer = useRef<number>();
+  const saveTimer = useRef<number | undefined>(undefined);
   // Updates can arrive after an await (element picking), so read the latest project from a ref
   const projectRef = useRef<Project | null>(null);
   projectRef.current = project;
