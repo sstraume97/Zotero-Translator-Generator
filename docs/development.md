@@ -52,13 +52,50 @@ npm run compile      # type check (tsc --noEmit)
 
 ## 3. Architecture
 
-<img src="diagram-architecture.svg" alt="The browser tab (content.ts) and the side panel (App.tsx) send messages to each other. The side panel saves projects in storage.local and fetches from Zotero and GitHub." width="480">
+```mermaid
+flowchart TD
+  accTitle: The parts of the extension
+  accDescr: The browser tab and the side panel send messages to each other. The side panel saves projects in storage.local and fetches from Zotero and GitHub.
+  tab["`**Browser tab**
+  content.ts
+  Picker: element picker
+  Highlighter: marks matches
+  evaluate(): runs the spec
+  metaTags(): meta tags`"]
+  panel["`**Side panel**
+  sidepanel/App.tsx
+  Settings (TranslatorSpec)
+  Preview, tests and code
+  OpenDialog: open files
+  store.ts: projects`"]
+  storage["`**storage.local**
+  Saved projects`"]
+  sources["`**Zotero and GitHub**
+  Zotero: 127.0.0.1:23119`"]
+  tab <-->|messages| panel
+  panel --> storage
+  panel -->|"fetch()"| sources
+```
 
 `background.ts` opens the panel when the icon is clicked.
 
 Shared logic is in `src/lib/` and does not depend on the browser APIs, so that it can be tested in Node:
 
-<img src="diagram-data-flow.svg" alt="An existing .js file goes through translatorFile.ts and importer.ts to TranslatorSpec. From there, generator.ts and translatorFile.ts make a new .js file, and evaluate.ts makes the preview and runs the test cases." width="480">
+```mermaid
+flowchart TD
+  accTitle: From file to settings and back
+  accDescr: An existing .js file is read by translatorFile.ts and importer.ts into TranslatorSpec. From there, generator.ts and translatorFile.ts write a new .js file, and evaluate.ts makes the preview and runs the test cases.
+  old["`**Existing .js file**`"] --> read["translatorFile.ts"]
+  read --> importer["importer.ts"]
+  importer --> spec["`**TranslatorSpec**
+  model.ts`"]
+  spec --> generator["generator.ts"]
+  generator --> write["translatorFile.ts"]
+  write --> new["`**New .js file**`"]
+  spec --> evaluate["evaluate.ts"]
+  evaluate --> preview["`**Preview**
+  and test cases`"]
+```
 
 A central principle is that **`generator.ts` and `evaluate.ts` have the same semantics**: the generated code must give the same item as the evaluation. The tests check this by running the generated code and comparing. If one is changed, the other must be changed accordingly. `evaluate.ts` is used for matches, highlighting and values per field while the user works, and as the preview in Firefox; in Edge and Chrome, the preview itself comes from Zotero's engine.
 
@@ -66,7 +103,27 @@ A central principle is that **`generator.ts` and `evaluate.ts` have the same sem
 
 The preview and the test runs in Edge and Chrome use Zotero's own translation architecture, [zotero/translate](https://github.com/zotero/translate), with [zotero/utilities](https://github.com/zotero/utilities) and Zotero's schema. It runs the finished translator file, not the settings.
 
-<img src="diagram-engine.svg" alt="The browser tab gives the side panel the HTML of the page as it is now (pageHtml). The side panel sends the code, address and HTML to the sandbox engine.html with postMessage, and the sandbox asks the panel for http and getTranslator." width="480">
+```mermaid
+flowchart TD
+  accTitle: Zotero's engine in the sandbox
+  accDescr: The browser tab gives the side panel the page's HTML as it is now. The side panel sends the code, the address and the HTML to the sandbox with postMessage, and the sandbox asks the panel for web requests (http) and other translators (getTranslator).
+  tab["`**Browser tab**
+  content.ts`"]
+  panel["`**Side panel**
+  lib/engine.ts
+  run() with code, url and html
+  fetch() for the engine
+  Translators on demand`"]
+  engine["`**engine.html (sandbox)**
+  engine-main.ts
+  Zotero's scripts
+  Translators: EM and RDF
+  ItemSaver collects the items
+  Test and diff from Zotero`"]
+  tab -->|pageHtml| panel
+  panel -->|postMessage| engine
+  engine -->|"http, getTranslator"| panel
+```
 
 - **Sandbox page.** Zotero runs translator code with `eval`. In MV3 this is only allowed in pages listed under `sandbox.pages` in the manifest (`wxt.config.ts`). A sandbox page has an opaque origin (`null`): it has no extension APIs, cannot make requests to other websites and cannot load ES modules from the extension. `public/engine.html` is therefore static HTML with ordinary scripts in the same order as `example/index.html` in zotero/translate, and `engine-main.ts` is built as an ordinary script (`defineUnlistedScript`). The schema, the date formats and the included translators are in `public/engine/zotero/data.js`, because the page cannot fetch files with `fetch()`.
 - **The page.** The panel asks the content script for the page's HTML (`pageHtml`, without the extension's overlay) and sends it to the engine, which reads it with `DOMParser`, adds a `<base>` for relative links and gives the document a `location` with a `Proxy`, as `Zotero.HTTP.wrapDocument` does.
@@ -472,7 +529,6 @@ zotero/translators has tools and agent skills (`.agent/skills/`) for examining p
 | `npm run update-engine` | Fetches Zotero's engine again: clones zotero/translate (with zotero/utilities) and zotero/translators, and copies the scripts to `public/engine/zotero/`, the test comparison to `src/vendor/zotero/`, and the schema (the latest from zotero/zotero-schema, English only), the date formats, Embedded Metadata and RDF to `data.js`. The commits are in `public/engine/zotero/VERSIONS.json`. Optionally takes local clones: `node scripts/update-engine.mjs <translate> <translators> [schema.json]`. If zotero/translate gets new scripts, the list `SCRIPTS` in the script and `public/engine.html` must be updated in the same order as `example/index.html`. |
 | `npm run lint-examples -- <path>` | Copies the files in `examples/` into a clone of zotero/translators, runs their ESLint setup and removes the files again. |
 | `node scripts/release-notes.mjs [tag]` | Writes the text of a release, from the changelog in both languages. Fails if the tag does not match the version. |
-| `npm run diagrams` | Draws the diagrams in the documentation again, after a change in `scripts/build-diagrams.mjs`. |
 | `npm run site` | Builds the website in `_site`, see [The website](#the-website). |
 | `node scripts/make-icons.mjs` | Draws the icons (16, 32, 48, 96 and 128 px) to `public/icon/`, without dependencies. |
 
@@ -498,6 +554,8 @@ npm run zip:firefox    # .output/*-firefox.zip and a source archive, for addons.
 ### The website
 
 [The website](https://sstraume97.github.io/Zotero-Translator-Generator/) is built by `scripts/build-site.mjs` from the Markdown files in the repository, in both languages, so the documentation is only written once. The front page, the menus and the list of pages are in `site/content.mjs`, and the style and the search in `site/style.css` and `site/site.js`. `.github/workflows/pages.yml` publishes it when something it is made from changes on `main`. The source under *Settings → Pages* must be *GitHub Actions*.
+
+Diagrams are written in [Mermaid](https://mermaid.js.org/) in code blocks marked `mermaid`, with `accTitle` and `accDescr` for those who cannot see them. GitHub draws them itself. For the website they are drawn while it is built, so nothing extra is loaded, and the look is in `site/style.css` (`.diagram`). Keep them vertical (`flowchart TD`), so that they fit a phone. `site/fonts/schibsted-grotesk.json` has the widths of the letters in the website's font, so that the boxes fit the text; it is made with `npx mermaid font-table`. Only flowcharts are set up; other types need their own `@mermaid-js/diagram-…` package.
 
 A new document must be added to `PAGES` in `site/content.mjs`, at the same place in both languages. `tests/site.test.ts` checks that every document is included, that all links work, and that the code in the example on the front page is what the generator writes.
 

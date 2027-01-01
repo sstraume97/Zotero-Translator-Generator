@@ -28,13 +28,14 @@
     "test": "vitest run",
     "update-schema": "node scripts/update-schema.mjs",
     "update-engine": "node scripts/update-engine.mjs",
-    "diagrams": "node scripts/build-diagrams.mjs",
     "site": "node scripts/build-site.mjs",
     "lint-examples": "node scripts/lint-examples.mjs",
     "claude-bridge": "node public/claude-bridge.mjs",
     "postinstall": "wxt prepare"
   },
   "devDependencies": {
+    "@mermaid-js/diagram-flowchart": "13.0.0",
+    "@mermaid-js/mermaid-base": "13.0.0",
     "happy-dom": "^21.0.4",
     "highlight.js": "^11.13.0",
     "marked": "^18.4.5",

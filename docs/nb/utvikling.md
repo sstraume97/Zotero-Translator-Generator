@@ -52,13 +52,50 @@ npm run compile      # typesjekk (tsc --noEmit)
 
 ## 3. Arkitektur
 
-<img src="diagram-architecture.svg" alt="Nettleserfanen (content.ts) og sidepanelet (App.tsx) sender meldinger til hverandre. Sidepanelet lagrer prosjekter i storage.local og henter fra Zotero og GitHub." width="480">
+```mermaid
+flowchart TD
+  accTitle: Delene av utvidelsen
+  accDescr: Nettleserfanen og sidepanelet sender meldinger til hverandre. Sidepanelet lagrer prosjekter i storage.local og henter fra Zotero og GitHub.
+  tab["`**Nettleserfane**
+  content.ts
+  Picker: elementvelger
+  Highlighter: markering av treff
+  evaluate(): kjører spec
+  metaTags(): metatagger`"]
+  panel["`**Sidepanel**
+  sidepanel/App.tsx
+  Innstillinger (TranslatorSpec)
+  Forhåndsvisning, tester, kode
+  OpenDialog: åpne filer
+  store.ts: prosjekter`"]
+  storage["`**storage.local**
+  Lagrede prosjekter`"]
+  sources["`**Zotero og GitHub**
+  Zotero: 127.0.0.1:23119`"]
+  tab <-->|meldinger| panel
+  panel --> storage
+  panel -->|"fetch()"| sources
+```
 
 `background.ts` åpner panelet når ikonet klikkes.
 
 Delt logikk ligger i `src/lib/` og er uavhengig av nettleser-API-ene, slik at den kan testes i Node:
 
-<img src="diagram-data-flow.svg" alt="En eksisterende .js-fil går gjennom translatorFile.ts og importer.ts til TranslatorSpec. Derfra lager generator.ts og translatorFile.ts en ny .js-fil, og evaluate.ts lager forhåndsvisningen og kjører testcasene." width="480">
+```mermaid
+flowchart TD
+  accTitle: Fra fil til innstillinger og tilbake
+  accDescr: En eksisterende .js-fil leses av translatorFile.ts og importer.ts til TranslatorSpec. Derfra skriver generator.ts og translatorFile.ts en ny .js-fil, og evaluate.ts lager forhåndsvisningen og kjører testcasene.
+  old["`**Eksisterende .js-fil**`"] --> read["translatorFile.ts"]
+  read --> importer["importer.ts"]
+  importer --> spec["`**TranslatorSpec**
+  model.ts`"]
+  spec --> generator["generator.ts"]
+  generator --> write["translatorFile.ts"]
+  write --> new["`**Ny .js-fil**`"]
+  spec --> evaluate["evaluate.ts"]
+  evaluate --> preview["`**Forhåndsvisning**
+  og testcaser`"]
+```
 
 Et sentralt prinsipp er at **`generator.ts` og `evaluate.ts` har samme semantikk**: koden som genereres, skal gi samme element som evalueringen. Testene kontrollerer dette ved å kjøre den genererte koden og sammenligne. Endres det ene, må det andre endres tilsvarende. `evaluate.ts` brukes til treff, markering og verdier per felt mens brukeren arbeider, og som forhåndsvisning i Firefox; i Edge og Chrome kommer selve forhåndsvisningen fra Zoteros motor.
 
@@ -66,7 +103,27 @@ Et sentralt prinsipp er at **`generator.ts` og `evaluate.ts` har samme semantikk
 
 Forhåndsvisningen og testkjøringen i Edge og Chrome bruker Zoteros egen oversettelsesarkitektur, [zotero/translate](https://github.com/zotero/translate), med [zotero/utilities](https://github.com/zotero/utilities) og Zoteros skjema. Den kjører den ferdige translatorfilen, ikke innstillingene.
 
-<img src="diagram-engine.svg" alt="Nettleserfanen gir sidepanelet sidens HTML slik den er nå (pageHtml). Sidepanelet sender koden, adressen og HTML-en til sandkassen engine.html med postMessage, og sandkassen ber panelet om http og getTranslator." width="480">
+```mermaid
+flowchart TD
+  accTitle: Zoteros motor i sandkassen
+  accDescr: Nettleserfanen gir sidepanelet sidens HTML slik den er nå. Sidepanelet sender koden, adressen og HTML-en til sandkassen med postMessage, og sandkassen ber panelet om nettforespørsler (http) og andre translatorer (getTranslator).
+  tab["`**Nettleserfane**
+  content.ts`"]
+  panel["`**Sidepanel**
+  lib/engine.ts
+  run() med code, url og html
+  fetch() for motoren
+  Translatorer ved behov`"]
+  engine["`**engine.html (sandkasse)**
+  engine-main.ts
+  Zoteros skript
+  Translatorer: EM og RDF
+  ItemSaver samler elementene
+  Test og diff fra Zotero`"]
+  tab -->|pageHtml| panel
+  panel -->|postMessage| engine
+  engine -->|"http, getTranslator"| panel
+```
 
 - **Sandkasseside.** Zotero kjører translatorkode med `eval`. I MV3 er det bare tillatt i sider som er oppført under `sandbox.pages` i manifestet (`wxt.config.ts`). En sandkasseside har et ugjennomsiktig opphav (`null`): den har ingen utvidelses-API-er, kan ikke gjøre forespørsler til andre nettsteder og kan ikke laste ES-moduler fra utvidelsen. Derfor er `public/engine.html` statisk HTML med vanlige skript i samme rekkefølge som `example/index.html` i zotero/translate, og `engine-main.ts` bygges som et vanlig skript (`defineUnlistedScript`). Skjemaet, datoformatene og de medfølgende translatorene ligger i `public/engine/zotero/data.js`, fordi siden ikke kan hente filer med `fetch()`.
 - **Siden.** Panelet ber innholdsskriptet om sidens HTML (`pageHtml`, uten utvidelsens overlegg) og sender den til motoren, som leser den med `DOMParser`, legger til `<base>` for relative lenker og gir dokumentet `location` med en `Proxy`, slik `Zotero.HTTP.wrapDocument` gjør.
@@ -472,7 +529,6 @@ zotero/translators har verktøy og agent-skills (`.agent/skills/`) for å unders
 | `npm run update-engine` | Henter Zoteros motor på nytt: kloner zotero/translate (med zotero/utilities) og zotero/translators, og kopierer skriptene til `public/engine/zotero/`, testsammenligningen til `src/vendor/zotero/`, og skjemaet (siste fra zotero/zotero-schema, bare engelsk), datoformatene, Embedded Metadata og RDF til `data.js`. Commit-ene står i `public/engine/zotero/VERSIONS.json`. Tar valgfritt lokale kloner: `node scripts/update-engine.mjs <translate> <translators> [schema.json]`. Kommer det nye skript i zotero/translate, må listen `SCRIPTS` i skriptet og `public/engine.html` oppdateres i samme rekkefølge som `example/index.html`. |
 | `npm run lint-examples -- <sti>` | Kopierer filene i `examples/` inn i en klone av zotero/translators, kjører deres ESLint-oppsett og fjerner filene igjen. |
 | `node scripts/release-notes.mjs [tagg]` | Skriver teksten til en utgivelse, fra endringsloggen på begge språk. Feiler hvis taggen ikke stemmer med versjonen. |
-| `npm run diagrams` | Tegner diagrammene i dokumentasjonen på nytt, etter en endring i `scripts/build-diagrams.mjs`. |
 | `npm run site` | Bygger nettstedet i `_site`, se [Nettstedet](#nettstedet). |
 | `node scripts/make-icons.mjs` | Tegner ikonene (16, 32, 48, 96 og 128 px) til `public/icon/`, uten avhengigheter. |
 
@@ -498,6 +554,8 @@ npm run zip:firefox    # .output/*-firefox.zip og kildekodearkiv, for addons.moz
 ### Nettstedet
 
 [Nettstedet](https://sstraume97.github.io/Zotero-Translator-Generator/nb/) bygges av `scripts/build-site.mjs` fra Markdown-filene i repoet, på begge språk, så dokumentasjonen bare skrives ett sted. Forsiden, menyene og listen over sider ligger i `site/content.mjs`, og stilen og søket i `site/style.css` og `site/site.js`. `.github/workflows/pages.yml` publiserer det når noe det er laget av, endres på `main`. Kilden under *Settings → Pages* må være *GitHub Actions*.
+
+Diagrammer skrives i [Mermaid](https://mermaid.js.org/) i kodeblokker merket `mermaid`, med `accTitle` og `accDescr` for dem som ikke kan se dem. GitHub tegner dem selv. Til nettstedet tegnes de når det bygges, så ingenting ekstra lastes inn, og utseendet ligger i `site/style.css` (`.diagram`). Hold dem loddrette (`flowchart TD`), så de får plass på en telefon. `site/fonts/schibsted-grotesk.json` har bredden på bokstavene i nettstedets skrift, slik at boksene passer til teksten; den lages med `npx mermaid font-table`. Bare flytskjemaer er satt opp; andre typer trenger sin egen pakke, `@mermaid-js/diagram-…`.
 
 Et nytt dokument må legges til i `PAGES` i `site/content.mjs`, på samme plass i begge språk. `tests/site.test.ts` sjekker at alle dokumentene er med, at alle lenker virker, og at koden i eksempelet på forsiden er den generatoren skriver.
 

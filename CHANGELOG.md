@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- The diagrams in the developer guide are now images that fit the screen, also on a phone, and follow light and dark mode.
+- The diagrams in the developer guide are now drawn with Mermaid instead of text characters, so that they fit the screen, also on a phone.
 
 ## [0.7.0] – 2026-12-30
 

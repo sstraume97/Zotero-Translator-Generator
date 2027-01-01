@@ -9,9 +9,10 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { flowchart } from '@mermaid-js/diagram-flowchart';
+import mermaid from '@mermaid-js/mermaid-base';
 import hljs from 'highlight.js/lib/common';
 import { Marked } from 'marked';
-import { diagrams } from './build-diagrams.mjs';
 import { DEMO_CODE, DOCS, HOME, PAGES, TEXT } from '../site/content.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -62,16 +63,13 @@ function href(page, link) {
   const target = pageOf(page.lang, file);
   const hash = anchor ? `#${anchor}` : '';
   if (target) return from(page.out, target.out) + hash;
-  if (/\.(png|svg)$/.test(file)) return from(page.out, `img/${imageName(file)}`);
+  if (file.endsWith('.png')) return from(page.out, `img/${imageName(file)}`);
   if (!existsSync(join(root, file))) throw new Error(`${page.file} links to ${link}, which does not exist`);
   return `${REPO}/${statSync(join(root, file)).isDirectory() ? 'tree' : 'blob'}/main/${encodeURI(file.replace(/\/$/, ''))}${hash}`;
 }
 
 const imageName = (file) => `${file.includes('/nb/') ? 'nb' : 'en'}-${posix.basename(file)}`;
 const images = LANGS.flatMap((lang) => ['panel', 'rules', 'files', 'import', 'code'].map((n) => `docs/${lang === 'nb' ? 'nb/' : ''}screenshot-${n}.png`));
-
-/** The diagrams, with their size in the file. */
-const drawings = new Map(diagrams());
 
 /** A PNG's size in CSS pixels; the screenshots are taken at double size. */
 function imageSize(file) {
@@ -81,21 +79,37 @@ function imageSize(file) {
 
 function picture(page, file, alt) {
   const t = TEXT[page.lang];
-  const url = from(page.out, `img/${imageName(file)}`);
-  if (drawings.has(file)) {
-    const [, size] = /<svg [^>]*?(width="\d+" height="\d+")/.exec(drawings.get(file));
-    return `<img class="diagram" src="${url}" alt="${esc(alt)}" ${size}>\n`;
-  }
   const { width, height } = imageSize(file);
+  const url = from(page.out, `img/${imageName(file)}`);
   return `<figure class="shot"><a href="${url}" title="${t.fullImage}"><img src="${url}" alt="${esc(alt)}" width="${width}" height="${height}" loading="lazy"></a></figure>\n`;
 }
 
 const highlight = (code, lang) => (lang && hljs.getLanguage(lang) ? hljs.highlight(code, { language: lang }).value : esc(code));
 
+await mermaid.registerPlugins([flowchart]);
+mermaid.initialize({
+  deterministic: true,
+  // The widths of the letters, with some more room between the lines than the font asks for
+  fontTables: [{ ...JSON.parse(read('site/fonts/schibsted-grotesk.json')), lineGap: 220 }],
+  fontFamily: 'Schibsted Grotesk',
+  flowchart: { wrappingWidth: 300, padding: 16, diagramPadding: 1 },
+});
+await mermaid.preload({ diagrams: ['flowchart'] });
+
+/** A Mermaid diagram as SVG. The colours are in style.css, and the page does not allow inline styles. */
+function diagram(page, code, id) {
+  const { svg, width, height, warnings } = mermaid.renderSync(code, { id });
+  if (warnings.length) throw new Error(`${page.file}: ${warnings.map((w) => w.message).join(', ')}`);
+  return `<figure class="diagram">${svg.replace(/<svg [^>]*>/, (tag) => tag
+    .replace(/ (style|font-family|font-size|width)="[^"]*"/g, '')
+    .replace('<svg', `<svg width="${Math.ceil(width)}" height="${Math.ceil(height)}"`))}</figure>\n`;
+}
+
 /** Markdown → HTML, with the headings and the text of each section for the search. */
 function render(page, markdown) {
   const slug = slugger();
   const headings = [];
+  let drawn = 0;
   const marked = new Marked({
     renderer: {
       heading({ tokens, depth }) {
@@ -110,6 +124,7 @@ function render(page, markdown) {
         return `<a href="${esc(href(page, to))}"${title ? ` title="${esc(title)}"` : ''}>${this.parser.parseInline(tokens)}</a>`;
       },
       code({ text, lang }) {
+        if (lang === 'mermaid') return diagram(page, text, `diagram-${++drawn}`);
         return `<pre tabindex="0"><code>${highlight(text, lang)}</code></pre>\n`;
       },
       table(token) {
@@ -137,7 +152,7 @@ function sections(page, html, headings) {
     p: page.title,
     h: i ? headings[i].text : '',
     u: page.out + (i ? `#${headings[i].id}` : ''),
-    x: plain(part.replace(/^<h[\s\S]*?<\/h\d>/, '').replace(/<\/(p|li|td|th|pre|h\d)>/g, ' $&')).replace(/\s+/g, ' ').trim(),
+    x: plain(part.replace(/^<h[\s\S]*?<\/h\d>/, '').replace(/<\/(p|li|td|th|pre|h\d|title|desc|text|tspan)>/g, ' $&')).replace(/\s+/g, ' ').trim(),
   }));
 }
 
@@ -351,7 +366,6 @@ export function buildSite(target) {
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
     written.filter((f) => f !== '404.html').map((f) => `<url><loc>${SITE}${f.replace(/index\.html$/, '')}</loc></url>`).join('\n')}\n</urlset>\n`);
   for (const file of images) copy(file, `img/${imageName(file)}`);
-  for (const [file, svg] of drawings) write(`img/${imageName(file)}`, svg);
   for (const size of [32, 96]) copy(`public/icon/${size}.png`, `img/icon-${size}.png`);
   for (const lang of LANGS) copy(`site/social-${lang}.png`, `img/social-${lang}.png`);
   copy('site/fonts', 'fonts');
