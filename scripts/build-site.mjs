@@ -9,6 +9,8 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { flowchart } from '@mermaid-js/diagram-flowchart';
+import mermaid from '@mermaid-js/mermaid-base';
 import hljs from 'highlight.js/lib/common';
 import { Marked } from 'marked';
 import { DEMO_CODE, DOCS, HOME, PAGES, TEXT } from '../site/content.mjs';
@@ -84,10 +86,30 @@ function picture(page, file, alt) {
 
 const highlight = (code, lang) => (lang && hljs.getLanguage(lang) ? hljs.highlight(code, { language: lang }).value : esc(code));
 
+await mermaid.registerPlugins([flowchart]);
+mermaid.initialize({
+  deterministic: true,
+  // The widths of the letters, with some more room between the lines than the font asks for
+  fontTables: [{ ...JSON.parse(read('site/fonts/schibsted-grotesk.json')), lineGap: 220 }],
+  fontFamily: 'Schibsted Grotesk',
+  flowchart: { wrappingWidth: 300, padding: 16, diagramPadding: 1 },
+});
+await mermaid.preload({ diagrams: ['flowchart'] });
+
+/** A Mermaid diagram as SVG. The colours are in style.css, and the page does not allow inline styles. */
+function diagram(page, code, id) {
+  const { svg, width, height, warnings } = mermaid.renderSync(code, { id });
+  if (warnings.length) throw new Error(`${page.file}: ${warnings.map((w) => w.message).join(', ')}`);
+  return `<figure class="diagram">${svg.replace(/<svg [^>]*>/, (tag) => tag
+    .replace(/ (style|font-family|font-size|width)="[^"]*"/g, '')
+    .replace('<svg', `<svg width="${Math.ceil(width)}" height="${Math.ceil(height)}"`))}</figure>\n`;
+}
+
 /** Markdown → HTML, with the headings and the text of each section for the search. */
 function render(page, markdown) {
   const slug = slugger();
   const headings = [];
+  let drawn = 0;
   const marked = new Marked({
     renderer: {
       heading({ tokens, depth }) {
@@ -102,6 +124,7 @@ function render(page, markdown) {
         return `<a href="${esc(href(page, to))}"${title ? ` title="${esc(title)}"` : ''}>${this.parser.parseInline(tokens)}</a>`;
       },
       code({ text, lang }) {
+        if (lang === 'mermaid') return diagram(page, text, `diagram-${++drawn}`);
         return `<pre tabindex="0"><code>${highlight(text, lang)}</code></pre>\n`;
       },
       table(token) {
@@ -129,7 +152,7 @@ function sections(page, html, headings) {
     p: page.title,
     h: i ? headings[i].text : '',
     u: page.out + (i ? `#${headings[i].id}` : ''),
-    x: plain(part.replace(/^<h[\s\S]*?<\/h\d>/, '').replace(/<\/(p|li|td|th|pre|h\d)>/g, ' $&')).replace(/\s+/g, ' ').trim(),
+    x: plain(part.replace(/^<h[\s\S]*?<\/h\d>/, '').replace(/<\/(p|li|td|th|pre|h\d|title|desc|text|tspan)>/g, ' $&')).replace(/\s+/g, ' ').trim(),
   }));
 }
 

@@ -12,6 +12,10 @@ Formatet følger [Keep a Changelog](https://keepachangelog.com/no/1.1.0/), og ve
 
 - **Et nettsted** med dokumentasjonen på engelsk og norsk, og søk: <https://sstraume97.github.io/Zotero-Translator-Generator/nb/>.
 
+### Endret
+
+- Diagrammene i utviklerveiledningen tegnes nå med Mermaid i stedet for teksttegn, så de får plass på skjermen, også på mobil.
+
 ## [0.7.0] – 2026-12-30
 
 Første offentlige utgivelse.

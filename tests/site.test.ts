@@ -63,6 +63,18 @@ describe('website', () => {
     expect(broken).toEqual([]);
   });
 
+  it('draws the diagrams, without the inline styles the page does not allow', () => {
+    let drawn = 0;
+    for (const [page, text] of html) {
+      expect(text, page).not.toMatch(/<style|<[^>]+ style="|accTitle:/);
+      for (const [svg] of text.matchAll(/<figure class="diagram">[\s\S]*?<\/figure>/g)) {
+        drawn += 1;
+        expect(svg, page).toMatch(/<title [^>]*>.+<\/title><desc [^>]*>.+<\/desc>/);
+      }
+    }
+    expect(drawn).toBe(6);
+  });
+
   it('loads nothing from other websites', () => {
     for (const text of html.values()) expect(text).not.toMatch(/<(?:img|script)[^>]+src="https?:|<link rel="(?:stylesheet|preload|icon)" href="https?:/);
   });
