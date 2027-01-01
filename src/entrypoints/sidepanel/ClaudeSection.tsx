@@ -68,7 +68,7 @@ export function ClaudeSection(props: {
   const [instruction, setInstruction] = useState('');
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [edited, setEdited] = useState('');
-  const abort = useRef<AbortController>();
+  const abort = useRef<AbortController | undefined>(undefined);
   const section = useRef<HTMLDivElement>(null);
 
   const describe = (e: unknown) => (e instanceof BridgeFailure ? t.bridgeErrors[e.code](e.message) : String((e as Error).message ?? e));
