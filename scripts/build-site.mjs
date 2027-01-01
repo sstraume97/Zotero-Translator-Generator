@@ -6,6 +6,7 @@
  * site/content.mjs. Usage: node scripts/build-site.mjs [folder], by default _site.
  */
 
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -160,6 +161,11 @@ const icons = {
   search: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 5 5"/></svg>',
 };
 
+/** A file with its version in the address, so that a new page is never shown with an old file from the browser's cache. */
+const versioned = (name) => `${name}?v=${createHash('sha256').update(read(`site/${name}`)).digest('hex').slice(0, 10)}`;
+const STYLE = versioned('style.css');
+const SCRIPT = versioned('site.js');
+
 /** The frame around every page. */
 function layout({ lang, out, other, title, description, body, home = false, absolute = '' }) {
   const t = TEXT[lang];
@@ -187,8 +193,8 @@ ${absolute ? '<meta name="robots" content="noindex">' : `<link rel="canonical" h
 <meta name="twitter:card" content="summary_large_image">`}
 <link rel="icon" href="${to('img/icon-32.png')}">
 <link rel="preload" href="${to('fonts/schibsted-grotesk-latin-wght-normal.woff2')}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${to('style.css')}">
-<script src="${to('site.js')}" defer></script>
+<link rel="stylesheet" href="${to(STYLE)}">
+<script src="${to(SCRIPT)}" defer></script>
 </head>
 <body${home ? ' class="home"' : ''} data-root="${to('')}" data-lang="${lang}">
 <a class="skip" href="#content">${t.skip}</a>

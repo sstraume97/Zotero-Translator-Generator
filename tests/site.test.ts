@@ -53,7 +53,7 @@ describe('website', () => {
       if (page === '404.html') continue;
       for (const [, link] of text.matchAll(/(?:href|src)="([^"]+)"/g)) {
         if (/^https?:/.test(link)) continue;
-        const [path, anchor] = link.split('#');
+        const [path, anchor] = link.replace(/\?v=\w+/, '').split('#');
         let file = path ? posix.join(posix.dirname(page), path) : page;
         if (!/\.\w+$/.test(file)) file = posix.join(file, 'index.html');
         if (!existsSync(join(target, file))) broken.push(`${page}: ${link}`);
@@ -73,6 +73,13 @@ describe('website', () => {
       }
     }
     expect(drawn).toBe(6);
+  });
+
+  it('gives the style and the script a new address when they change', () => {
+    for (const [page, text] of html) {
+      expect(text, page).toMatch(/<link rel="stylesheet" href="[^"]*style\.css\?v=[0-9a-f]{10}">/);
+      expect(text, page).toMatch(/<script src="[^"]*site\.js\?v=[0-9a-f]{10}" defer>/);
+    }
   });
 
   it('loads nothing from other websites', () => {
