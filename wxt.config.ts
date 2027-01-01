@@ -21,6 +21,8 @@ function thirdPartyLicenses(): string {
 
 // See https://wxt.dev/api/config.html
 export default defineConfig({
+  // The website is not part of the extension's source package
+  zip: { excludeSources: ['_site/**'] },
   srcDir: 'src',
   // MV3 everywhere, including Firefox (WXT defaults Firefox to MV2)
   manifestVersion: 3,

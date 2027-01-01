@@ -499,6 +499,7 @@ zotero/translators har verktøy og agent-skills (`.agent/skills/`) for å unders
 | `npm run update-engine` | Henter Zoteros motor på nytt: kloner zotero/translate (med zotero/utilities) og zotero/translators, og kopierer skriptene til `public/engine/zotero/`, testsammenligningen til `src/vendor/zotero/`, og skjemaet (siste fra zotero/zotero-schema, bare engelsk), datoformatene, Embedded Metadata og RDF til `data.js`. Commit-ene står i `public/engine/zotero/VERSIONS.json`. Tar valgfritt lokale kloner: `node scripts/update-engine.mjs <translate> <translators> [schema.json]`. Kommer det nye skript i zotero/translate, må listen `SCRIPTS` i skriptet og `public/engine.html` oppdateres i samme rekkefølge som `example/index.html`. |
 | `npm run lint-examples -- <sti>` | Kopierer filene i `examples/` inn i en klone av zotero/translators, kjører deres ESLint-oppsett og fjerner filene igjen. |
 | `node scripts/release-notes.mjs [tagg]` | Skriver teksten til en utgivelse, fra endringsloggen på begge språk. Feiler hvis taggen ikke stemmer med versjonen. |
+| `npm run site` | Bygger nettstedet i `_site`, se [Nettstedet](#nettstedet). |
 | `node scripts/make-icons.mjs` | Tegner ikonene (16, 32, 48, 96 og 128 px) til `public/icon/`, uten avhengigheter. |
 
 ## 11. Bygge og publisere
@@ -519,6 +520,12 @@ npm run zip:firefox    # .output/*-firefox.zip og kildekodearkiv, for addons.moz
 - **Lisenser:** `wxt.config.ts` legger `LICENSE.txt` og `THIRD-PARTY-LICENSES.txt` (laget fra `package-lock.json`) i hvert bygg.
 - **CI:** `.github/workflows/ci.yml` kjører typesjekk, tester og bygg for Chrome og Firefox ved push til `main` og i pull requests. Jobben `lint-examples` kjører zotero/translators' ESLint-oppsett på `examples/`.
 - **Utgivelser:** `.github/workflows/release.yml`, se [Slik lages en ny versjon](#slik-lages-en-ny-versjon).
+
+### Nettstedet
+
+[Nettstedet](https://sstraume97.github.io/Zotero-Translator-Generator/nb/) bygges av `scripts/build-site.mjs` fra Markdown-filene i repoet, på begge språk, så dokumentasjonen bare skrives ett sted. Forsiden, menyene og listen over sider ligger i `site/content.mjs`, og stilen og søket i `site/style.css` og `site/site.js`. `.github/workflows/pages.yml` publiserer det når noe det er laget av, endres på `main`. Kilden under *Settings → Pages* må være *GitHub Actions*.
+
+Et nytt dokument må legges til i `PAGES` i `site/content.mjs`, på samme plass i begge språk. `tests/site.test.ts` sjekker at alle dokumentene er med, at alle lenker virker, og at koden i eksempelet på forsiden er den generatoren skriver.
 
 ### Nettleserbutikkene
 

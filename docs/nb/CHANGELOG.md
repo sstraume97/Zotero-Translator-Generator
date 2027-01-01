@@ -8,6 +8,10 @@ Formatet følger [Keep a Changelog](https://keepachangelog.com/no/1.1.0/), og ve
 
 ## [Ikke utgitt]
 
+### Lagt til
+
+- **Et nettsted** med dokumentasjonen på engelsk og norsk, og søk: <https://sstraume97.github.io/Zotero-Translator-Generator/nb/>.
+
 ## [0.7.0] – 2026-12-30
 
 Første offentlige utgivelse.

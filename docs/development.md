@@ -499,6 +499,7 @@ zotero/translators has tools and agent skills (`.agent/skills/`) for examining p
 | `npm run update-engine` | Fetches Zotero's engine again: clones zotero/translate (with zotero/utilities) and zotero/translators, and copies the scripts to `public/engine/zotero/`, the test comparison to `src/vendor/zotero/`, and the schema (the latest from zotero/zotero-schema, English only), the date formats, Embedded Metadata and RDF to `data.js`. The commits are in `public/engine/zotero/VERSIONS.json`. Optionally takes local clones: `node scripts/update-engine.mjs <translate> <translators> [schema.json]`. If zotero/translate gets new scripts, the list `SCRIPTS` in the script and `public/engine.html` must be updated in the same order as `example/index.html`. |
 | `npm run lint-examples -- <path>` | Copies the files in `examples/` into a clone of zotero/translators, runs their ESLint setup and removes the files again. |
 | `node scripts/release-notes.mjs [tag]` | Writes the text of a release, from the changelog in both languages. Fails if the tag does not match the version. |
+| `npm run site` | Builds the website in `_site`, see [The website](#the-website). |
 | `node scripts/make-icons.mjs` | Draws the icons (16, 32, 48, 96 and 128 px) to `public/icon/`, without dependencies. |
 
 ## 11. Building and publishing
@@ -519,6 +520,12 @@ npm run zip:firefox    # .output/*-firefox.zip and a source archive, for addons.
 - **Licences:** `wxt.config.ts` adds `LICENSE.txt` and `THIRD-PARTY-LICENSES.txt` (made from `package-lock.json`) to every build.
 - **CI:** `.github/workflows/ci.yml` runs the type check, the tests and the builds for Chrome and Firefox on pushes to `main` and in pull requests. The job `lint-examples` runs zotero/translators' ESLint setup on `examples/`.
 - **Releases:** `.github/workflows/release.yml`, see [How to make a new version](#how-to-make-a-new-version).
+
+### The website
+
+[The website](https://sstraume97.github.io/Zotero-Translator-Generator/) is built by `scripts/build-site.mjs` from the Markdown files in the repository, in both languages, so the documentation is only written once. The front page, the menus and the list of pages are in `site/content.mjs`, and the style and the search in `site/style.css` and `site/site.js`. `.github/workflows/pages.yml` publishes it when something it is made from changes on `main`. The source under *Settings → Pages* must be *GitHub Actions*.
+
+A new document must be added to `PAGES` in `site/content.mjs`, at the same place in both languages. `tests/site.test.ts` checks that every document is included, that all links work, and that the code in the example on the front page is what the generator writes.
 
 ### The browser stores
 
