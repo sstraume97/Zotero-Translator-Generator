@@ -1,6 +1,8 @@
 # Referanse for generert kode
 
-Dette dokumentet beskriver translatorfilene utvidelsen lager: filens oppbygning, hvilken kode hver innstilling gir, den innbakte innstillingsblokken og formatet på testcasene. Koden følger malen `.bin/templates/web.js` og konvensjonene i [zotero/translators](https://github.com/zotero/translators). Genererte filer er kontrollert mot ESLint-oppsettet repoet bruker ved innsending. Utdragene under er laget av generatoren selv, for det meste fra [`examples/`](../examples/).
+[English](../generated-code.md) · **Norsk**
+
+Dette dokumentet beskriver translatorfilene utvidelsen lager: filens oppbygning, hvilken kode hver innstilling gir, den innbakte innstillingsblokken og formatet på testcasene. Koden følger malen `.bin/templates/web.js` og konvensjonene i [zotero/translators](https://github.com/zotero/translators). Genererte filer er kontrollert mot ESLint-oppsettet repoet bruker ved innsending. Utdragene under er laget av generatoren selv, for det meste fra [`examples/`](../../examples/).
 
 ## Innhold
 
@@ -689,20 +691,21 @@ Når *Bak inn innstillingene i filen* er på, legges innstillingene inn som en k
 | `codeHash` | Kontrollsum (FNV-1a, 32 bit) av koden etter lisensblokken, med linjeskift normalisert. Brukes til å oppdage om koden er endret for hånd etter at den ble generert. |
 | `spec` | Alle innstillingene i panelet, se tabellen under. |
 
-Innholdet i `spec` (formatversjon 2, fra utvidelsens versjon 0.3.0):
+Innholdet i `spec` (formatversjon 3, fra utvidelsens versjon 0.5.0):
 
 | Nøkkel | Innhold |
 |---|---|
-| `version` | Formatversjon for innstillingene (`2`). Filer med versjon `1` (utvidelsens 0.1–0.2) migreres automatisk ved åpning. |
+| `version` | Formatversjon for innstillingene (`3`). Filer med versjon `1` (utvidelsens 0.1–0.2) og `2` (0.3–0.4) migreres automatisk ved åpning. |
 | `meta` | `translatorID`, `label`, `creator`, `target`, `priority`. |
 | `itemType` | Elementtypen, eller standardtypen med typeregler. |
 | `typeRules` | Liste over regler: `id`, `name`, `itemType`, `condition` (`kind` = `url` med `pattern`, `exists` med `selector`, eller `value` med `source` og `pattern`). |
 | `ruleFallback` | `default` (sider uten treff får `itemType`) eller `none` (gjenkjennes ikke). |
 | `useEM` | Om Embedded Metadata brukes. |
 | `detection` | `urlPattern` og `selector`. |
-| `fields` | Liste over felt: `id`, `field`, `source`, `fallbacks` (liste med kilder), `transforms` og `rules` (regel-ID-er; tom = alle). En kilde har `kind` = `selector` (med `selector`, `attribute` og eventuelt `all`, `join`, `exclude`), `label` (med `label`), `constant` (med `value`) eller `url`. Oppryddinger har `kind` og eventuelt `pattern`, `replacement` eller `value`. |
-| `creators` | Liste over personrader: `id`, `creatorType`, `selector`, `attribute`, `split`, `nameFormat` (`firstLast`, `lastFirst` eller `single`), `rules`. |
-| `tags` | `selector`, `attribute`, `split`. |
+| `fields` | Liste over felt: `id`, `field`, `source`, `fallbacks` (liste med kilder), `transforms`, `rules` (regel-ID-er; tom = alle) og eventuelt `condition` (`source`, `pattern`, `negate`). En kilde har `kind` = `selector` (med `selector`, `attribute` og eventuelt `all`, `join`, `exclude`), `label` (med `label`), `constant` (med `value`), `url`, `template` (med `template` og `parts`) eller `jsonld` (med `path`). Oppryddinger har `kind` og innstillingene sine, f.eks. `pattern`, `replacement`, `value`, `entries` eller `locale`. |
+| `creators` | Liste over personrader: `id`, `creatorType`, `from` (`elements` eller `value`), `selector`, `attribute`, `value` (kilden når `from` er `value`), `split`, `transforms`, `nameFormat` (`firstLast`, `lastFirst` eller `single`), `rules`. |
+| `tags` | `from`, `selector`, `attribute`, `value`, `split`, `transforms`. |
+| `notes` | Liste over notater: `id`, `title`, `source`, `fallbacks`, `transforms`, `rules`. |
 | `attachments` | `snapshot` (sann/usann) og `files`: liste med `id`, `selector`, `attribute`, `all`, `urlFilter`, `kind` (`pdf`, `word`, `excel`, `powerpoint`, `epub`, `html`, `other`, `link`), `titleFrom` (`text` eller `fixed`), `title`, `rules`. |
 | `multiple` | `enabled` og `rowSelector`. |
 | `testUrls` | Adresser brukt som eksempelsider. |

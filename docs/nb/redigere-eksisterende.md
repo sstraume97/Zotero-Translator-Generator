@@ -1,5 +1,7 @@
 # Redigere eksisterende translatorer
 
+[English](../editing-existing.md) · **Norsk**
+
 Utvidelsen kan åpne translatorer som allerede finnes, enten de er laget med utvidelsen eller skrevet for hånd. Det gjør det mulig å fortsette arbeidet senere, rette opp en translator når nettstedet endrer seg, eller bruke en eksisterende translator som utgangspunkt for en ny.
 
 ## Innhold
@@ -61,6 +63,8 @@ Filer som er laget med utvidelsen uten innbakte innstillinger, gjenkjennes som r
 7. **Koden slik den ble åpnet** lagres i prosjektet, så du kan gå tilbake til den.
 
 ## 4. Importmeldingen og advarslene
+
+<img src="screenshot-import.png" alt="Importmeldingen for en håndskrevet translator" width="420">
 
 Etter åpning vises en melding øverst i panelet med kilden (f.eks. «Zotero: Wikipedia» eller filnavnet) og én av disse to setningene:
 

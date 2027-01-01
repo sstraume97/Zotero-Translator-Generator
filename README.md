@@ -1,202 +1,221 @@
 # Zotero Translator Generator
 
-En nettleserutvidelse (Edge, Chrome og Firefox) for å lage og redigere
-[Zotero-translatorer](https://www.zotero.org/support/dev/translators) visuelt. Du velger
-elementtype og klikker på tittel, forfattere, dato osv. på nettsiden, og utvidelsen skriver
-en ferdig web-translator som følger konvensjonene i
+**English** · [Norsk](README.nb.md)
+
+A browser extension (Edge, Chrome and Firefox) for making and editing
+[Zotero translators](https://www.zotero.org/support/dev/translators) visually. You choose an
+item type and click the title, authors, date and so on on the web page, and the extension writes
+a finished web translator that follows the conventions in
 [zotero/translators](https://github.com/zotero/translators).
 
-![Sidepanelet](docs/screenshot-panel.png)
+<img src="docs/screenshot-panel.png" alt="The side panel" width="420">
 
-## Dokumentasjon
+## Installation
 
-Grundig dokumentasjon ligger i [`docs/`](docs/README.md):
+1. Download the package for your browser (Edge, Chrome or Firefox) from [Releases](https://github.com/sstraume97/Zotero-Translator-Generator/releases/latest).
+2. **Edge and Chrome:** unpack it, open `edge://extensions` or `chrome://extensions`, turn on *Developer mode*, choose *Load unpacked* and select the folder.
+   **Firefox:** open `about:debugging#/runtime/this-firefox`, choose *Load Temporary Add-on* and select the zip file.
+3. Click the extension's icon to open the panel. You choose the language (English or Norwegian) at the bottom.
 
-- [Brukerveiledning](docs/brukerveiledning.md): installasjon, arbeidsflyt og alle innstillinger
-- [Redigere eksisterende translatorer](docs/redigere-eksisterende.md)
-- [Referanse for generert kode](docs/generert-kode.md)
-- [Feilsøking og spørsmål](docs/feilsoking.md)
-- [Zoteros translatorer: det som støttes](docs/zotero-translatorer.md)
-- [Støtte og veikart](docs/stotte-og-veikart.md)
-- [Analyse av zotero/translators](docs/analyse-zotero-translators.md)
-- [Utviklerveiledning](docs/utvikling.md)
-- [Endringslogg](CHANGELOG.md)
+There is more about installing and updating in the [user guide](docs/user-guide.md#1-installation).
 
-## Hva den gjør
+## Documentation
 
-- **Velg metadata på siden.** Elementvelgeren lager robuste CSS-selektorer, og unngår
-  presentasjonsklasser og genererte klassenavn (`css-1x2y3z`, `mt-4` …), slik
-  [Zoteros retningslinjer](https://github.com/zotero/translators/blob/master/AGENTS.md) anbefaler.
-  For lister (forfattere, emneord, treff-lenker) generaliseres valget til alle like elementer.
-- **Flere dokumenttyper på samme nettsted.** Typeregler velger elementtype per side ut fra
-  adressen, et element eller en verdi (f.eks. `DC.Type` = «NOU» → Bok, «Rundskriv» → Statutt).
-  Felt, personer og vedlegg kan begrenses til bestemte typer, og feltnavn oversettes per type.
-- **Alle elementtyper og felt fra Zoteros skjema**, med norske eller engelske navn.
-- **Kilder:** elementer (tekst eller attributt, første eller alle treff, med elementer som
-  ignoreres), metatagger, etiketter i faktabokser («Dato: …»), JSON-LD (schema.org), faste
-  verdier og sidens adresse, med reservekilder når en verdi mangler. **Maler** setter sammen
-  flere verdier, f.eks. «Lov {dato} [nr. {nr}] {tittel}». Embedded Metadata kan brukes som grunnlag.
-- **Opprydding:** hent ut med regex, erstatt, dato → ISO (`ZU.strToISO`), skriv ut dato
-  («20. mai 2005»), slå opp i tabell (`hr` → «Norges Høyesterett»), rens DOI/ISBN/ISSN,
-  Title Case, prefiks/suffiks. Felt kan settes **bare når** en verdi passer med et mønster.
-- **Personer og emneord** fra elementer, metatagger eller én verdi (etikett, mal, JSON-LD …),
-  med deling på skilletegn og opprydding av hvert navn.
-- **Notater**, f.eks. henvisningene i en dom.
-- **Flere vedlegg:** PDF, Word, Excel, EPUB, andre filer eller bare lenker, med adressefilter,
-  titler fra lenketeksten og uten duplikater.
-- **Gjenkjenning** med URL-mønster og/eller element, og liste-/søkesider
+Thorough documentation is in [`docs/`](docs/README.md):
+
+- [User guide](docs/user-guide.md): installation, workflow and all settings
+- [Editing existing translators](docs/editing-existing.md)
+- [Generated code reference](docs/generated-code.md)
+- [Troubleshooting and questions](docs/troubleshooting.md)
+- [Zotero's translators: what is supported](docs/zotero-translators.md)
+- [Support and roadmap](docs/support-and-roadmap.md)
+- [Analysis of zotero/translators](docs/analysis-of-zotero-translators.md)
+- [Developer guide](docs/development.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+
+## What it does
+
+- **Pick metadata on the page.** The element picker makes robust CSS selectors and avoids
+  presentation classes and generated class names (`css-1x2y3z`, `mt-4` …), as
+  [Zotero's guidelines](https://github.com/zotero/translators/blob/master/AGENTS.md) recommend.
+  For lists (authors, tags, result links), the choice is generalised to all similar elements.
+- **Several document types on the same website.** Type rules choose the item type for each page from
+  the address, an element or a value (e.g. `DC.Type` = “Report” → Report, “Circular” → Statute).
+  Fields, people and attachments can be limited to certain types, and field names are translated per type.
+- **All item types and fields in Zotero's schema**, with English or Norwegian names.
+- **Sources:** elements (text or attribute, first or all matches, with elements to ignore),
+  meta tags, labels in fact boxes (“Date: …”), JSON-LD (schema.org), fixed values and the page's
+  address, with fallback sources when a value is missing. **Templates** put several values
+  together, e.g. “Act {date} [No. {number}] {title}”. Embedded Metadata can be used as a base.
+- **Clean-up:** extract with regex, replace, date → ISO (`ZU.strToISO`), write out a date
+  (“May 20, 2005”), look up in a table (code → name), clean DOI/ISBN/ISSN, Title Case,
+  prefix/suffix. Fields can be set **only when** a value matches a pattern.
+- **People and tags** from elements, meta tags or one value (label, template, JSON-LD …),
+  with splitting on separators and clean-up of each name.
+- **Notes**, e.g. the references in a court decision.
+- **Several attachments:** PDF, Word, Excel, EPUB, other files or just links, with address filters,
+  titles from the link text and no duplicates.
+- **Detection** with a URL pattern and/or an element, and list/search pages
   (`getSearchResults` + `Zotero.selectItems`).
-- **Forhåndsvisning med Zoteros egen motor** (zotero/translate) i Edge og Chrome: den nedlastede
-  filen kjøres på siden, inkludert Embedded Metadata, og resultatet er det Zotero ville lagret.
-- **Testcaser** fra sidene du besøker, **Kjør alle tester** med samme sammenligning som Zoteros
-  testkjører, og en **selektorsjekk** som viser antall treff for hver selektor på hver testside.
-- **Kodeeditor og delvis redigering:** håndskrevne translatorer redigeres i panelet uten at noe går
-  tapt. Innstillingene endrer bare delene de viser, og resten blir stående som egendefinert kode.
-- **Claude Code** (valgfritt) kan forklare, analysere og rette koden. Endringer vises som forslag
-  du godkjenner.
-- **Kode** som følger malen `.bin/templates/web.js` med riktig JSON-hode, lisensblokk og
-  `testCases`, og som går gjennom zotero/translators' lint. Den kan lastes ned som `.js` eller kopieres.
+- **Preview with Zotero's own engine** (zotero/translate) in Edge and Chrome: the downloaded file
+  is run on the page, including Embedded Metadata, and the result is what Zotero would have saved.
+- **Test cases** from the pages you visit, **Run all tests** with the same comparison as Zotero's
+  test runner, and a **selector check** that shows the number of matches for each selector on each test page.
+- **Code editor and partial editing:** hand-written translators are edited in the panel without anything
+  being lost. The settings only change the parts they show, and the rest stays as custom code.
+- **Claude Code** (optional) can explain, analyse and fix the code. Changes are shown as suggestions
+  that you approve.
+- **Code** that follows the template `.bin/templates/web.js` with the right JSON header, licence block and
+  `testCases`, and that passes zotero/translators' lint. It can be downloaded as `.js` or copied.
 
-Mappen [`examples/`](examples/) har ferdige oppsett for Regjeringen.no, Stortinget og Lovdata.
+The [`examples/`](examples/) folder has finished setups for three Norwegian websites: Regjeringen.no
+(the government), Stortinget (the parliament) and Lovdata (laws and court decisions).
 
-## Redigere eksisterende translatorer
+## Editing existing translators
 
-Under **Åpne…** kan du hente en translator fra:
+Under **Open…** you can get a translator from:
 
-- **en fil** på maskinen,
-- **Zotero på denne maskinen.** Utvidelsen spør Zotero desktop (via connector-serveren på
-  `127.0.0.1:23119`, samme som Zotero Connector) hvilke translatorer som passer med siden du
-  står på, eller søker blant alle installerte,
-- **zotero/translators på GitHub.**
+- **a file** on your computer,
+- **Zotero on this computer.** The extension asks Zotero desktop (through the connector server at
+  `127.0.0.1:23119`, the same one Zotero Connector uses) which translators match the page you
+  are on, or searches all installed ones,
+- **zotero/translators on GitHub.**
 
-Hva som skjer videre, avhenger av filen:
+What happens next depends on the file:
 
-| Filen er … | Resultat |
+| The file is … | Result |
 |---|---|
-| laget med denne utvidelsen (med innbakte innstillinger) | Åpnes nøyaktig slik du forlot den. Er koden redigert for hånd i ettertid, får du beskjed. |
-| håndskrevet | Koden analyseres (med [acorn](https://github.com/acornjs/acorn)), og kjente mønstre blir til innstillinger, også gjennom variabler og enkle hjelpefunksjoner. Resten (API-kall, egen logikk …) vises som egendefinert kode. |
+| made with this extension (with embedded settings) | Opens exactly as you left it. If the code was edited by hand afterwards, you are told. |
+| hand-written | The code is analysed (with [acorn](https://github.com/acornjs/acorn)), and known patterns become settings, also through variables and simple helper functions. The rest (API calls, custom logic …) is shown as custom code. |
 
-For håndskrevne translatorer velges **«Rediger koden»** automatisk. En endring i panelet skriver
-da om bare den ene verdien i koden, og alt annet står urørt. Logikk panelet ikke forstår, kan du
-endre i kodeeditoren eller med hjelp fra
-[Claude Code](docs/redigere-eksisterende.md#7-claude-code).
+For hand-written translators, **“Edit the code”** is chosen automatically. A change in the panel then
+rewrites only that one value in the code, and everything else is left alone. Logic the panel does not
+understand can be changed in the code editor or with help from
+[Claude Code](docs/editing-existing.md#7-claude-code).
 
-![Kodeeditoren](docs/screenshot-code.png)
+<img src="docs/screenshot-code.png" alt="The code editor" width="420">
 
-Prosjektene lagres i utvidelsen (☰), så du kan fortsette senere. Med **«Bak inn
-innstillingene i filen»** legges innstillingene i en kommentarblokk i `.js`-filen, slik at
-filen kan åpnes igjen hvor som helst. Slå dette av for filer du sender inn til
-zotero/translators.
+Projects are saved in the extension (☰), so you can continue later. With **“Embed settings in the
+file”**, the settings are put in a comment block in the `.js` file, so that the file can be opened
+again anywhere. Turn this off for files you submit to zotero/translators.
 
-## Installere translatoren i Zotero
+## Installing the translator in Zotero
 
-Legg `.js`-filen i mappen `translators` i Zoteros datamappe og start Zotero på nytt, eller
-lim den inn i [Scaffold](https://www.zotero.org/support/dev/translators/scaffold)
-(*Verktøy → Utvikler → Translator Editor*) for å teste og lagre den. Scaffold er også stedet
-å kjøre og oppdatere testene før du sender inn en translator.
+Put the `.js` file in the `translators` folder in Zotero's data directory and restart Zotero, or
+paste it into [Scaffold](https://www.zotero.org/support/dev/translators/scaffold)
+(*Tools → Developer → Translator Editor*) to test and save it. Scaffold is also the place
+to run and update the tests before you submit a translator.
 
-## Utvikling
+## Development
 
-Krever Node 20+.
+Requires Node 22.12+.
 
 ```bash
 npm install
-npm run dev            # Chrome med automatisk omlasting
+npm run dev            # Chrome with automatic reload
 npm run build:edge     # → .output/edge-mv3
 npm run build          # → .output/chrome-mv3
 npm run build:firefox  # → .output/firefox-mv3
-npm test               # enhetstester (vitest)
-npm run compile        # typesjekk
+npm test               # unit tests (vitest)
+npm run compile        # type check
 ```
 
-Laste inn en utviklingsversjon:
+Loading a development version:
 
-- **Edge:** `edge://extensions` → slå på *Utviklermodus* → *Last inn upakket* → velg `.output/edge-mv3`.
+- **Edge:** `edge://extensions` → turn on *Developer mode* → *Load unpacked* → select `.output/edge-mv3`.
 - **Chrome:** `chrome://extensions` → *Developer mode* → *Load unpacked* → `.output/chrome-mv3`.
 - **Firefox:** `about:debugging#/runtime/this-firefox` → *Load Temporary Add-on* →
-  `.output/firefox-mv3/manifest.json`. Firefox krever at du gir tilgang til nettsider
-  første gang (knappen vises i panelet).
+  `.output/firefox-mv3/manifest.json`. Firefox requires you to grant access to web pages
+  the first time (the button is shown in the panel).
 
-Klikk på utvidelsesikonet for å åpne sidepanelet (sidebar i Firefox).
+Click the extension's icon to open the side panel (sidebar in Firefox).
 
-### Struktur
+### Structure
 
 ```
 src/
   lib/
-    model.ts          TranslatorSpec – alt brukeren stiller inn
-    generator.ts      spec → translator-kode (header, detectWeb, getSearchResults, doWeb, scrape, testCases)
-    translatorFile.ts lese/skrive hele filer, innbakt spec, nytt hode rundt redigert kode
-    importer.ts       eksisterende translator → spec (acorn-basert mønstergjenkjenning)
-    codeLinks.ts      skriver endrede innstillinger inn i håndskrevet kode, bare der de står
-    codeProject.ts    kode som redigeres direkte: åpne, lese på nytt, endre fra panelet
-    xpath.ts          XPath → CSS når det finnes en nøyaktig ekvivalent
-    claude.ts         spørsmål til Claude Code, og forslag fra svarene
-    evaluate.ts       kjører spec mot siden (valg av elementer, treff, forhåndsvisning i Firefox)
-    engine.ts         panelets side av motoren: start, kjøring, nettverk for motoren
-    engineProtocol.ts meldinger mellom panelet og motoren
-    robustness.ts     selektorsjekken på testsidene
-    selector.ts       selektorgenerering og metatagger
-    zu.ts             tilnærmede Zotero.Utilities-funksjoner (forhåndsvisning i Firefox)
-    schema.ts         Zoteros skjema (src/assets/schema.json)
-    sources.ts        Zotero desktop (connector-server) og GitHub
+    model.ts          TranslatorSpec – everything the user sets
+    generator.ts      spec → translator code (header, detectWeb, getSearchResults, doWeb, scrape, testCases)
+    translatorFile.ts read/write whole files, embedded spec, new header around edited code
+    importer.ts       existing translator → spec (pattern recognition with acorn)
+    codeLinks.ts      writes changed settings into hand-written code, only where they are
+    codeProject.ts    code edited directly: open, read again, change from the panel
+    xpath.ts          XPath → CSS when there is an exact equivalent
+    claude.ts         questions to Claude Code, and suggestions from the answers
+    evaluate.ts       runs the spec on the page (matches, values, preview in Firefox)
+    engine.ts         the panel's side of the engine: start, runs, network for the engine
+    engineProtocol.ts messages between the panel and the engine
+    robustness.ts     the selector check on the test pages
+    selector.ts       selector generation and meta tags
+    zu.ts             approximate Zotero.Utilities functions (preview in Firefox)
+    schema.ts         Zotero's schema (src/assets/schema.json)
+    sources.ts        Zotero desktop (connector server) and GitHub
   entrypoints/
-    content.ts        elementvelger, utheving, evaluering i siden
-    background.ts     åpner sidepanel/sidebar
-    engine-main.ts    motoren: kjører translatorer med zotero/translate i en sandkasseside
-    sidepanel/        brukergrensesnittet (Preact)
-tests/                vitest; kjører generert kode i et etterlignet Zotero-sandkassemiljø
+    content.ts        element picker, highlighting, evaluation in the page
+    background.ts     opens the side panel/sidebar
+    engine-main.ts    the engine: runs translators with zotero/translate in a sandbox page
+    sidepanel/        the user interface (Preact)
+tests/                vitest; runs generated code in an imitated Zotero sandbox
 public/
-  engine.html         sandkassesiden for motoren (Chrome/Edge)
-  claude-bridge.mjs   programmet som kobler panelet til Claude Code på egen maskin
-  engine/zotero/      Zoteros kode (zotero/translate, zotero/utilities, skjema, EM og RDF)
-src/vendor/zotero/    sammenligningen fra Zoteros testkjører (test.mjs, diff.mjs)
+  engine.html         the sandbox page for the engine (Chrome/Edge)
+  claude-bridge.mjs   the program that connects the panel to Claude Code on your computer
+  engine/zotero/      Zotero's code (zotero/translate, zotero/utilities, schema, EM and RDF)
+src/vendor/zotero/    the comparison from Zotero's test runner (test.mjs, diff.mjs)
 scripts/
-  update-schema.mjs   henter nytt skjema fra zotero/zotero-schema
-  update-engine.mjs   henter Zoteros motor på nytt
-  lint-examples.mjs   kjører zotero/translators' ESLint på examples/
-  make-icons.mjs      tegner ikonene
+  update-schema.mjs   fetches a new schema from zotero/zotero-schema
+  update-engine.mjs   fetches Zotero's engine again
+  lint-examples.mjs   runs zotero/translators' ESLint on examples/
+  release-notes.mjs   writes the text of a release from the changelog
+  make-icons.mjs      draws the icons
 ```
 
-Testene sjekker blant annet at den genererte koden gir *samme* element som forhåndsvisningen,
-og at generering → import → generering gir byte-identisk kode. Importøren er også kjørt mot
-alle 708 web-translatorene i zotero/translators uten krasj. Genererte filer går gjennom
-zotero/translators' egen ESLint-oppsett uten anmerkninger.
+The tests check, among other things, that the generated code gives the *same* item as the preview,
+and that generate → import → generate gives byte-identical code. The importer has also been run on
+all 708 web translators in zotero/translators without crashing. Generated files pass
+zotero/translators' own ESLint setup without remarks.
 
-### Oppdatere Zotero-skjemaet og motoren
+### Updating the Zotero schema and the engine
 
 ```bash
 npm run update-schema
 npm run update-engine
 ```
 
-## Begrensninger
+## Limitations
 
-- Firefox har ikke sandkassesider for utvidelser, så Zoteros motor kan ikke kjøre der.
-  Forhåndsvisningen er da omtrentlig, og testene kan ikke sammenlignes (selektorsjekken virker).
-- Sider som laster innholdet via JavaScript-API-er, eller som krever eksport i RIS/BibTeX,
-  må fortsatt skrives som kode, i kodeeditoren eller med hjelp fra Claude Code.
-- *Kjør alle tester* henter sidene uten JavaScript, som Zoteros testkjører. Sider som bygger
-  innholdet med JavaScript, trenger *Vent på skript*.
+- Firefox does not have sandbox pages for extensions, so Zotero's engine cannot run there.
+  The preview is then approximate, and test results cannot be compared (the selector check works).
+- Pages that load their content through JavaScript APIs, or that need export in RIS/BibTeX,
+  must still be written as code, in the code editor or with help from Claude Code.
+- *Run all tests* fetches the pages without JavaScript, as Zotero's test runner does. Pages that build
+  their content with JavaScript need *Wait for scripts*.
 
-## Kilder
+## Contributing
 
-- [Zotero: Translators](https://www.zotero.org/support/dev/translators) og
+Bug reports, suggestions and code are welcome, in English or Norwegian. See [Contributing](CONTRIBUTING.md). Report security problems [privately](SECURITY.md).
+
+## Sources
+
+- [Zotero: Translators](https://www.zotero.org/support/dev/translators) and
   [Writing Translator Code](https://www.zotero.org/support/dev/translators/coding)
-- [zotero/translators](https://github.com/zotero/translators) (mal, header- og testformat, lint)
+- [zotero/translators](https://github.com/zotero/translators) (template, header and test format, lint)
 - [zotero/zotero-docs](https://github.com/zotero/zotero-docs/tree/main/content/dev)
 - [zotero/translate](https://github.com/zotero/translate)
 - [Scaffold](https://www.zotero.org/support/dev/translators/scaffold)
 - [Exposing metadata](https://www.zotero.org/support/dev/exposing_metadata)
 - [Citoid: Creating Zotero translators](https://www.mediawiki.org/wiki/Citoid/Creating_Zotero_translators)
 
-## Lisens
+## Licence
 
 Copyright © 2026 Sondre Bogen-Straume.
 
-Utvidelsen er fri programvare, lisensiert under [GNU Affero General Public License, versjon 3 eller senere](LICENSE) (AGPL-3.0-or-later), samme lisens som Zotero. Programmet gis uten noen form for garanti; se lisensen for detaljer.
+The extension is free software, licensed under the [GNU Affero General Public License, version 3 or later](LICENSE) (AGPL-3.0-or-later), the same licence as Zotero. It comes without any warranty; see the licence for details.
 
-- Translatorer du lager med utvidelsen, får Zoteros standard lisensblokk med samme lisens, slik zotero/translators krever.
-- `src/assets/schema.json` er et utdrag av [zotero/zotero-schema](https://github.com/zotero/zotero-schema), som Zotero publiserer for bruk i tredjepartsapplikasjoner.
-- `public/engine/zotero/` og `src/vendor/zotero/` er Zoteros egen kode ([zotero/translate](https://github.com/zotero/translate), [zotero/utilities](https://github.com/zotero/utilities), og Embedded Metadata og RDF fra zotero/translators), uendret og lisensiert under AGPL-3.0 eller senere (med enkelte MIT- og W3C-lisensierte deler, se [utviklerveiledningen](docs/utvikling.md#15-lisens-og-tredjepartsinnhold)). Opphavsretten tilhører Corporation for Digital Scholarship og Center for History and New Media ved George Mason University. Se `COPYING` og `VERSIONS.json` i mappen.
-- Avhengighetene Preact, acorn, acorn-walk og CodeMirror er MIT-lisensiert, som er forenlig med AGPL.
+- Translators you make with the extension get Zotero's standard licence block with the same licence, as zotero/translators requires.
+- `src/assets/schema.json` is an extract of [zotero/zotero-schema](https://github.com/zotero/zotero-schema), which Zotero publishes for use in third-party applications.
+- `public/engine/zotero/` and `src/vendor/zotero/` are Zotero's own code ([zotero/translate](https://github.com/zotero/translate), [zotero/utilities](https://github.com/zotero/utilities), and Embedded Metadata and RDF from zotero/translators), unchanged and licensed under AGPL-3.0 or later (with some MIT- and W3C-licensed parts, see the [developer guide](docs/development.md#15-licence-and-third-party-content)). The copyright belongs to the Corporation for Digital Scholarship and the Center for History and New Media at George Mason University. See `COPYING` and `VERSIONS.json` in the folder.
+- The dependencies Preact, acorn, acorn-walk and CodeMirror are MIT-licensed, which is compatible with the AGPL. Their licences come with the packages (`THIRD-PARTY-LICENSES.txt`).
+
+Zotero is a trademark of the Corporation for Digital Scholarship. This project is independent, and is not affiliated with or endorsed by Zotero.

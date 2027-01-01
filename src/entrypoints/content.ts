@@ -27,7 +27,7 @@ export default defineContentScript({
           sendResponse('pong');
           return;
         case 'pick':
-          picker.start(msg.requestId, msg.mode);
+          picker.start(msg.requestId, msg.mode, msg.hint);
           sendResponse(true);
           return;
         case 'cancelPick':
@@ -156,7 +156,7 @@ class Picker {
   private hint: HTMLElement | null = null;
   private similarBoxes: HTMLElement[] = [];
 
-  start(requestId: string, mode: PickMode) {
+  start(requestId: string, mode: PickMode, hint: string) {
     this.stop(false);
     this.requestId = requestId;
     this.mode = mode;
@@ -165,9 +165,7 @@ class Picker {
     this.label = Object.assign(document.createElement('div'), { className: 'label' });
     this.hint = Object.assign(document.createElement('div'), {
       className: 'hint',
-      textContent: browser.i18n.getUILanguage().startsWith('n')
-        ? 'Klikk for å velge · ↑/↓ forelder/barn · Esc avbryter'
-        : 'Click to pick · ↑/↓ parent/child · Esc cancels',
+      textContent: hint,
     });
     root.append(this.box, this.label, this.hint);
     document.addEventListener('mouseover', this.onOver, true);

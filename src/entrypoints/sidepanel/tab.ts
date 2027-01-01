@@ -3,6 +3,7 @@
 
 // Talking to the content script in the active tab.
 
+import { t } from '@/lib/i18n';
 import type { ContentToPanel, EvaluateResponse, PageHtml, PageInfo, PanelToContent, PickMode, PickedElement } from '@/lib/messages';
 import type { TranslatorSpec } from '@/lib/model';
 
@@ -82,7 +83,7 @@ export function pick(tabId: number, mode: PickMode): Promise<PickedElement | nul
   const requestId = Math.random().toString(36).slice(2);
   return new Promise((resolve) => {
     pending = { requestId, resolve };
-    sendTo(tabId, { type: 'pick', requestId, mode }).catch(() => {
+    sendTo(tabId, { type: 'pick', requestId, mode, hint: t.pickerHint }).catch(() => {
       pending = null;
       resolve(null);
     });

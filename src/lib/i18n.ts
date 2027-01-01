@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Sondre Bogen-Straume
 
-// UI strings. Norwegian (bokmål) for nb/nn/no browsers, English otherwise.
+// UI strings in English and Norwegian (bokmål). The panel follows the browser's language
+// (Norwegian for nb/nn/no, English otherwise) unless the user has chosen one.
 
 const en = {
   appTitle: 'Translator Generator',
   legalNotice: 'Free software with ABSOLUTELY NO WARRANTY, licensed under the GNU Affero General Public License, version 3 or later.',
   sourceAndLicense: 'Source code and license',
+  notAffiliated: 'An independent project, not affiliated with Zotero.',
   new: 'New',
   open: 'Open…',
   projects: 'Saved projects',
@@ -20,6 +22,9 @@ const en = {
   remove: 'Remove',
   pick: 'Pick on page',
   picking: 'Click an element on the page (Esc cancels)…',
+  pickerHint: 'Click to pick · ↑/↓ parent/child · Esc cancels',
+  language: 'Language',
+  languageAuto: 'Same as the browser',
   matches: (n: number) => (n === 1 ? '1 match' : `${n} matches`),
   noMatch: 'No match on this page',
   cannotRun: 'The extension cannot read this page (browser pages and extension stores are blocked). Open a regular web page.',
@@ -110,7 +115,7 @@ const en = {
   allTypes: 'all types',
   defaultRule: 'Default type',
   sourceLabel: 'Label in a fact box',
-  labelText: 'Label, e.g. Dato',
+  labelText: 'Label, e.g. Published',
   allMatches: 'All matches, joined with',
   addFallback: '+ if empty, use…',
   exclude: 'Ignore elements inside the match before reading the text',
@@ -121,7 +126,7 @@ const en = {
   readAttr: 'Read',
   sourceTemplate: 'Put together (template)',
   sourceJsonLd: 'JSON-LD (schema.org)',
-  templatePlaceholder: 'e.g. Lov {dato} [nr. {nr}] {tittel}',
+  templatePlaceholder: 'e.g. Act of {date} [No. {number}] {title}',
   templateHint: '{name} inserts a value (letters a–z, digits and _). Text in [ ] is left out when a value in it is empty.',
   partUnused: 'not in the template',
   jsonLdPath: 'Path, e.g. author.name',
@@ -266,7 +271,7 @@ const en = {
 
   connected: 'connected',
   notConnected: 'not connected',
-  languageCode: 'en' as 'en' | 'nb',
+  languageCode: 'en' as Language,
   bridgeIntro: 'Optional: let Claude Code on your computer explain, analyse and fix hand-written code. A small program connects the panel to Claude Code, which uses your own login. Requires Node.js and Claude Code.',
   bridgeStep1: 'Download the program:',
   downloadBridge: 'Download claude-bridge.mjs',
@@ -365,12 +370,16 @@ const en = {
   } as Record<string, string>,
 };
 
+export type Language = 'en' | 'nb';
+export type LanguageChoice = 'auto' | Language;
+
 type Strings = typeof en;
 
 const nb: Strings = {
   appTitle: 'Translator-generator',
   legalNotice: 'Fri programvare UTEN NOEN FORM FOR GARANTI, lisensiert under GNU Affero General Public License, versjon 3 eller senere.',
   sourceAndLicense: 'Kildekode og lisens',
+  notAffiliated: 'Et uavhengig prosjekt, ikke tilknyttet Zotero.',
   new: 'Ny',
   open: 'Åpne…',
   projects: 'Lagrede prosjekter',
@@ -384,6 +393,9 @@ const nb: Strings = {
   remove: 'Fjern',
   pick: 'Velg på siden',
   picking: 'Klikk på et element på siden (Esc avbryter)…',
+  pickerHint: 'Klikk for å velge · ↑/↓ forelder/barn · Esc avbryter',
+  language: 'Språk',
+  languageAuto: 'Samme som nettleseren',
   matches: (n) => (n === 1 ? '1 treff' : `${n} treff`),
   noMatch: 'Ingen treff på denne siden',
   cannotRun: 'Utvidelsen kan ikke lese denne siden (nettleserens egne sider og utvidelsesbutikker er sperret). Åpne en vanlig nettside.',
@@ -744,10 +756,18 @@ const nb: Strings = {
   },
 };
 
+export const strings: Record<Language, Strings> = { en, nb };
+
 let current: Strings = en;
 
-export function setLanguage(uiLang: string) {
-  current = /^(nb|no|nn)\b/i.test(uiLang) ? nb : en;
+/** The language to use: the user's choice, or the closest to the browser's language. */
+export function resolveLanguage(choice: LanguageChoice, browserLanguage: string): Language {
+  if (choice !== 'auto') return choice;
+  return /^(nb|no|nn)\b/i.test(browserLanguage) ? 'nb' : 'en';
+}
+
+export function setLanguage(language: Language) {
+  current = strings[language];
 }
 
 export const t = new Proxy({} as Strings, {

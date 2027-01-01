@@ -12,7 +12,8 @@ export type PickMode = 'single' | 'similar';
 
 export type PanelToContent =
   | { type: 'ping' }
-  | { type: 'pick'; requestId: string; mode: PickMode }
+  /** `hint` is the help text at the bottom of the page, in the panel's language. */
+  | { type: 'pick'; requestId: string; mode: PickMode; hint: string }
   | { type: 'cancelPick' }
   | { type: 'highlight'; selector: string }
   | { type: 'evaluate'; spec: TranslatorSpec }

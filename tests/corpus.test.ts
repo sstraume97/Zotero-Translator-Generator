@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Sondre Bogen-Straume
 
 // Runs the importer and partial editing over every web translator in zotero/translators.
-// Needs a checkout; see docs/analyse-zotero-translators.md:
+// Needs a checkout; see docs/analysis-of-zotero-translators.md:
 //   ZOTERO_TRANSLATORS=../translators npx vitest run tests/corpus.test.ts
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';

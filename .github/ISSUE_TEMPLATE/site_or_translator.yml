@@ -1,0 +1,52 @@
+name: Website or translator problem
+description: A page cannot be set up in the panel, or an existing translator is not read correctly
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form when the extension works, but cannot do what a specific website or translator needs. You can write in English or Norwegian.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this about?
+      options:
+        - A website I cannot make a translator for
+        - An existing translator where the settings are wrong or missing
+        - The generated code gives another result in Zotero than in the preview
+    validations:
+      required: true
+  - type: textarea
+    id: pages
+    attributes:
+      label: Pages
+      description: Addresses of one or more public pages, one per line.
+      placeholder: https://
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should Zotero save?
+      description: The item type and the fields that are wrong or missing, with the right values.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What do you get now?
+      description: Copy the preview, the warnings under “Custom code in this file”, or the test result.
+    validations:
+      required: true
+  - type: textarea
+    id: translator
+    attributes:
+      label: The translator
+      description: Paste the code, or link to the file in zotero/translators.
+      render: javascript
+  - type: input
+    id: version
+    attributes:
+      label: Extension version and browser
+      placeholder: 0.7.0, Edge 143
+    validations:
+      required: true

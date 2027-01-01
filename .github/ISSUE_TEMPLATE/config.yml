@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: User guide and troubleshooting
+    url: https://github.com/sstraume97/Zotero-Translator-Generator/blob/main/docs/troubleshooting.md
+    about: Common problems and how to solve them. (Også på norsk, i docs/nb.)
+  - name: Security problem
+    url: https://github.com/sstraume97/Zotero-Translator-Generator/security/advisories/new
+    about: Report it privately, not in an issue.
+  - name: Problem with Zotero itself
+    url: https://forums.zotero.org
+    about: Questions about Zotero, Zotero Connector and Scaffold belong in the Zotero forums.
+  - name: Error in a translator that comes with Zotero
+    url: https://github.com/zotero/translators/issues
+    about: Report it where the translator is maintained. This project is not affiliated with Zotero.

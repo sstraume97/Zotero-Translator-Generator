@@ -3,6 +3,7 @@
 
 // Projects are kept in extension storage so work can be resumed later.
 
+import type { LanguageChoice } from '@/lib/i18n';
 import { defaultBridge, type BridgeSettings } from '@/lib/claude';
 import { openCode, type CodeState } from '@/lib/codeProject';
 import type { TestCase } from '@/lib/generator';
@@ -80,4 +81,13 @@ export async function getBridge(): Promise<BridgeSettings> {
 
 export async function setBridge(settings: BridgeSettings): Promise<void> {
   await browser.storage.local.set({ claudeBridge: settings });
+}
+
+export async function getLanguageChoice(): Promise<LanguageChoice> {
+  const { language } = await browser.storage.local.get('language').catch(() => ({ language: undefined }));
+  return language === 'en' || language === 'nb' ? language : 'auto';
+}
+
+export async function setLanguageChoice(language: LanguageChoice): Promise<void> {
+  await browser.storage.local.set({ language });
 }

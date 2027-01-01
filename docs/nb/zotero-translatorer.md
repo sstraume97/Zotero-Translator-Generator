@@ -1,5 +1,7 @@
 # Zoteros translatorer: det som støttes
 
+[English](../zotero-translators.md) · **Norsk**
+
 Dette dokumentet er en samlet referanse over hva Zoteros translatorsystem støtter. Det dekker translatortyper, filformat, API-et translatorkoden har tilgang til, og konvensjonene i [zotero/translators](https://github.com/zotero/translators). Hva *utvidelsen* dekker av dette, står i [Støtte og veikart](stotte-og-veikart.md).
 
 Kildene er Zoteros dokumentasjon ([zotero/zotero-docs](https://github.com/zotero/zotero-docs/tree/main/content/dev)), typedefinisjonene i `index.d.ts` i zotero/translators, repoets `AGENTS.md` og agent-skillene i `.agent/skills/`, samt koden i translatorene selv (tall for bruk i repoet er fra september 2026).

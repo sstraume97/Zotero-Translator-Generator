@@ -1,5 +1,7 @@
 # Brukerveiledning
 
+[English](../user-guide.md) · **Norsk**
+
 Denne veiledningen beskriver hvordan utvidelsen installeres og brukes, og gjennomgår alle innstillingene i sidepanelet i den rekkefølgen de vises. For å åpne og videreutvikle translatorer som allerede finnes, se [Redigere eksisterende translatorer](redigere-eksisterende.md).
 
 ## Innhold
@@ -31,7 +33,38 @@ Denne veiledningen beskriver hvordan utvidelsen installeres og brukes, og gjenno
 
 ## 1. Installasjon
 
-Utvidelsen er foreløpig ikke publisert i nettleserbutikkene og må bygges fra kildekoden. Det krever [Node.js](https://nodejs.org/) versjon 20 eller nyere.
+Utvidelsen er foreløpig ikke publisert i nettleserbutikkene. Last ned den nyeste pakken for nettleseren din fra [Releases](https://github.com/sstraume97/Zotero-Translator-Generator/releases/latest), eller [bygg den selv](#bygge-fra-kildekoden).
+
+**Microsoft Edge**
+
+1. Last ned `zotero-translator-generator-<versjon>-edge.zip`, og pakk den ut i en mappe du beholder. Utvidelsen slutter å virke hvis mappen flyttes eller slettes.
+2. Åpne `edge://extensions`.
+3. Slå på *Utviklermodus* (nederst til venstre).
+4. Velg *Last inn upakket* og pek på mappen du pakket ut.
+
+**Google Chrome**
+
+1. Last ned `zotero-translator-generator-<versjon>-chrome.zip`, og pakk den ut i en mappe du beholder.
+2. Åpne `chrome://extensions`.
+3. Slå på *Developer mode* (øverst til høyre).
+4. Velg *Load unpacked* og pek på mappen du pakket ut.
+
+**Mozilla Firefox** (versjon 128 eller nyere)
+
+1. Last ned `zotero-translator-generator-<versjon>-firefox.zip`. Den trenger ikke pakkes ut.
+2. Åpne `about:debugging#/runtime/this-firefox`.
+3. Velg *Load Temporary Add-on* og pek på zip-filen.
+4. Første gang panelet åpnes på en nettside, vises knappen **Gi tilgang til nettsider**. Firefox behandler tilgang til nettsider som valgfri, og utvidelsen virker ikke før tilgangen er gitt.
+
+Pakken er ikke signert av Mozilla. Firefox godtar den derfor bare som midlertidig tillegg, som fjernes når Firefox avsluttes og må lastes inn på nytt ved neste oppstart.
+
+### Oppdatere
+
+Utvidelsen oppdateres ikke av seg selv når den er installert slik. Last ned den nye pakken, bytt ut innholdet i mappen, og klikk **Last inn på nytt** (↻) på utvidelsessiden. Bruk den samme mappen, så beholdes prosjektene. Åpne faner må også lastes på nytt. Kontroller at versjonsnummeret nederst i panelet stemmer med den nyeste versjonen i [endringsloggen](CHANGELOG.md). Se også [Feilsøking](feilsoking.md#utvidelsen-virker-ikke-etter-en-oppdatering).
+
+### Bygge fra kildekoden
+
+Det krever [Node.js](https://nodejs.org/) versjon 22.12 eller nyere.
 
 ```bash
 git clone https://github.com/sstraume97/Zotero-Translator-Generator.git
@@ -42,26 +75,9 @@ npm run build           # Google Chrome  → .output/chrome-mv3
 npm run build:firefox   # Mozilla Firefox → .output/firefox-mv3
 ```
 
-**Microsoft Edge**
+Last inn mappen som over. I Firefox velger du filen `.output/firefox-mv3/manifest.json`.
 
-1. Åpne `edge://extensions`.
-2. Slå på *Utviklermodus* (nederst til venstre).
-3. Velg *Last inn upakket* og pek på mappen `.output/edge-mv3`.
-
-**Google Chrome**
-
-1. Åpne `chrome://extensions`.
-2. Slå på *Developer mode* (øverst til høyre).
-3. Velg *Load unpacked* og pek på mappen `.output/chrome-mv3`.
-
-**Mozilla Firefox** (versjon 128 eller nyere)
-
-1. Åpne `about:debugging#/runtime/this-firefox`.
-2. Velg *Load Temporary Add-on* og pek på filen `.output/firefox-mv3/manifest.json`.
-3. Midlertidige utvidelser fjernes når Firefox avsluttes, og må lastes inn på nytt ved neste oppstart.
-4. Første gang panelet åpnes på en nettside, vises knappen **Gi tilgang til nettsider**. Firefox behandler tilgang til nettsider som valgfri, og utvidelsen virker ikke før tilgangen er gitt.
-
-Etter en ny versjon av kildekoden (`git pull`) må utvidelsen bygges på nytt og lastes inn på nytt med **Last inn på nytt** (↻) på utvidelsessiden. Åpne faner må også lastes på nytt. Kontroller at versjonsnummeret på utvidelsessiden og nederst i panelet stemmer med den nyeste versjonen i [endringsloggen](../CHANGELOG.md). Se også [Feilsøking](feilsoking.md#utvidelsen-virker-ikke-etter-en-oppdatering).
+### Åpne panelet
 
 Panelet åpnes ved å klikke på utvidelsesikonet i verktøylinjen. I Edge og Chrome åpnes det som et sidepanel til høyre; i Firefox som en sidestolpe (sidebar). Panelet følger alltid fanen som er aktiv i samme vindu.
 
@@ -90,7 +106,7 @@ Regjeringen.no har NOU-er, proposisjoner, rundskriv, veiledninger og nyheter på
 4. Legg til felt som vanlig. For felt som bare gjelder noen typer, f.eks. serien «Norges offentlige utredninger», velg regelen under **Gjelder for**.
 5. Under *Vedlegg*: legg til én rad for hoved-PDF-en (bare første treff) og én for vedleggene (alle treff, gjelder for NOU).
 
-Et ferdig oppsett for Regjeringen.no, Stortinget og Lovdata ligger i mappen [`examples/`](../examples/) og kan åpnes med **Åpne… → Fra fil**.
+Et ferdig oppsett for Regjeringen.no, Stortinget og Lovdata ligger i mappen [`examples/`](../../examples/) og kan åpnes med **Åpne… → Fra fil**.
 
 ## 3. Sidepanelet i oversikt
 
@@ -112,7 +128,7 @@ Et ferdig oppsett for Regjeringen.no, Stortinget og Lovdata ligger i mappen [`ex
 
 Alle endringer lagres automatisk (se [kapittel 6](#6-prosjekter-og-lagring)), og forhåndsvisningen oppdateres fortløpende mens du skriver.
 
-**Bunnlinjen** viser versjonsnummer, opphavsrett og lisens (GNU AGPL, versjon 3 eller senere), med lenke til kildekoden og lisensteksten.
+**Bunnlinjen** viser versjonsnummer, opphavsrett og lisens (GNU AGPL, versjon 3 eller senere), med lenke til kildekoden og lisensteksten. Der velger du også [språk](#9-språk).
 
 ## 4. Elementvelgeren
 
@@ -170,7 +186,7 @@ Metadata som havner i translatorens JSON-hode.
 | **Translator-ID** | Unik identifikator (UUID) som Zotero bruker til å skille translatorer fra hverandre. Kan ikke redigeres for hånd. | Ny tilfeldig UUID |
 | **Ny ID** | Gir prosjektet en ny ID. Brukes når du har tatt utgangspunkt i en eksisterende translator og vil lage en *ny*, selvstendig translator i stedet for å erstatte den gamle. Prosjektet flyttes til den nye ID-en i lagringen. | – |
 
-**Merknad om target.** Target bør være så vidt at den dekker alle sidene translatoren skal virke på (både enkeltsider og listesider), men ikke videre. Det er gjenkjenningen i [5.7](#58-gjenkjenning) som skiller mellom sidetyper innenfor target. Porten tas med automatisk hvis adressen har en (f.eks. `localhost:8765`).
+**Merknad om target.** Target bør være så vidt at den dekker alle sidene translatoren skal virke på (både enkeltsider og listesider), men ikke videre. Det er gjenkjenningen i [5.8](#58-gjenkjenning) som skiller mellom sidetyper innenfor target. Porten tas med automatisk hvis adressen har en (f.eks. `localhost:8765`).
 
 **Viktig om translator-ID.** To translatorer med samme ID regnes som samme translator av Zotero. Lagres en fil med samme ID som en installert translator, erstatter den den installerte. Bruk **Ny ID** hvis det ikke er meningen.
 
@@ -178,7 +194,7 @@ Metadata som havner i translatorens JSON-hode.
 
 Seksjonen avgjør hvilken elementtype translatoren lager, og om den bygger på Embedded Metadata. Merket i overskriften viser hvilken typeregel siden du står på, treffer.
 
-![Typeregler for Regjeringen.no](screenshot-rules.png)
+<img src="screenshot-rules.png" alt="Typeregler for Regjeringen.no" width="420">
 
 #### Én elementtype eller flere dokumenttyper
 
@@ -205,7 +221,7 @@ Hver regel er ett kort med disse innstillingene:
 | **URL passer med (regex)** | Adressen testes mot mønsteret (skiller mellom store og små bokstaver). | `/Beslutninger/Lovvedtak/` |
 | **Element finnes** | Siden har et element som passer med selektoren. | `.case-header` |
 
-Et kort med grønn ramme og merket *passer med denne siden* er regelen som gjelder for siden du står på. Under reglene vises også *Denne siden: typeregel «…»* eller *standardtype*.
+Et kort med grønn ramme og merket *passer med denne siden* er regelen som gjelder for siden du står på. Merket i seksjonsoverskriften viser også *typeregel «…»* eller *standardtype*.
 
 **Sider som ikke passer med noen regel** kan enten **få standardtypen** (velges i **Standardtype**, f.eks. Nettside) eller **ikke gjenkjennes**. Det siste passer når translatoren bare skal virke på bestemte dokumenttyper.
 
@@ -229,9 +245,9 @@ Med EM avkrysset endres oppførselen slik:
 - EM legger selv til øyeblikksbilde og eventuell PDF. Er *Lagre øyeblikksbilde* skrudd av, fjernes EMs øyeblikksbilde. Gjelder en PDF-rad under *Vedlegg* for siden, fjernes EMs PDF.
 - `url` settes av EM og legges ikke til automatisk.
 - Med typeregler settes elementtypen på EM før EM kjøres.
-- Forhåndsvisningen viser bare dine egne felt, ikke det EM ville ha funnet.
+- Den omtrentlige forhåndsvisningen i Firefox viser bare dine egne felt, ikke det EM ville ha funnet. I Edge og Chrome vises begge.
 
-**Metadata på denne siden (N).** En sammenfoldet liste over alle metataggene på siden (`<meta name=…>` og `<meta property=…>`), med nøkkel og verdi. Tekniske tagger som `viewport`, `robots` og `theme-color` er utelatt. Velg et felt i nedtrekkslisten *Bruk for felt…* på en rad for å legge til en mapping som leser taggens `content`. Listen viser også om siden har JSON-LD (`<script type="application/ld+json">`). JSON-LD kan ikke mappes direkte i denne versjonen, men leses av Embedded Metadata.
+**Metadata på denne siden (N).** En sammenfoldet liste over alle metataggene på siden (`<meta name=…>` og `<meta property=…>`), med nøkkel og verdi. Tekniske tagger som `viewport`, `robots` og `theme-color` er utelatt. Velg et felt i nedtrekkslisten *Bruk for felt…* på en rad for å legge til en mapping som leser taggens `content`. Listen viser også om siden har JSON-LD (`<script type="application/ld+json">`). Verdier derfra hentes med kilden [JSON-LD](#json-ld).
 
 ### 5.3 Felt
 
@@ -437,7 +453,7 @@ Eksempel fra Lovdata: *Henvisninger i teksten* fra `#metaField_henvisning`, med 
 
 Merket på seksjonsoverskriften viser hvor mange vedlegg siden du står på får, inkludert øyeblikksbildet.
 
-![Vedlegg for NOU 2026: 6](screenshot-files.png)
+<img src="screenshot-files.png" alt="Vedlegg for NOU 2026: 6" width="420">
 
 #### Filer og lenker
 
@@ -491,7 +507,7 @@ Når både URL-mønster og element er satt, må begge være oppfylt.
 
 Viser resultatet av translatoren på siden du står på. I Edge og Chrome kjøres selve translatorfilen, slik den lastes ned, med Zoteros egen oversettelsesmotor ([zotero/translate](https://github.com/zotero/translate) og [zotero/utilities](https://github.com/zotero/utilities)). Resultatet er derfor det samme som Zotero ville lagret, med to forskjeller: vedlegg lastes ikke ned, og `accessDate` (dato for tilgang) er fjernet, slik Zoteros testkjører også gjør. Forhåndsvisningen oppdateres automatisk når innstillingene endres, når du bytter fane og når siden lastes på nytt.
 
-Motoren gir mer enn den omtrentlige forhåndsvisningen i tidligere versjoner:
+Motoren gir mer enn en tilnærming ut fra innstillingene:
 
 - Felt fra Embedded Metadata (EM) vises, sammen med dine egne.
 - Zoteros egen behandling er med: `libraryCatalog` (katalog), `shortTitle` (kort tittel) laget fra tittelen, fjerning av felt som ikke finnes for elementtypen, og Zoteros egne utgaver av hjelpefunksjonene (datotolking, navnedeling, DOI/ISBN-rensing).
@@ -622,14 +638,14 @@ Filer fra utvidelsen har lisensblokken (GNU Affero General Public License) og ho
 
 ## 9. Språk
 
-Panelet vises på norsk bokmål når nettleserens språk er norsk (bokmål, nynorsk eller «norsk»), og ellers på engelsk. Navnene på elementtyper, felt og roller hentes fra Zoteros egne oversettelser. Den genererte koden bruker alltid Zoteros tekniske (engelske) feltnavn.
+Panelet finnes på engelsk og norsk bokmål. Velg under **Språk** nederst i panelet. *Samme som nettleseren* er standard og gir norsk når nettleserens språk er norsk (bokmål eller nynorsk), og ellers engelsk. Valget huskes. Beskrivelsen på utvidelsessiden følger alltid nettleseren. Navnene på elementtyper, felt og roller hentes fra Zoteros egne oversettelser. Den genererte koden bruker alltid Zoteros tekniske (engelske) feltnavn.
 
 ## 10. Tillatelser og personvern
 
 | Tillatelse | Hvorfor |
 |---|---|
 | Tilgang til alle nettsider (`<all_urls>`) | Elementvelgeren og forhåndsvisningen må kunne lese siden du står på. Utvidelsen leser bare sider aktivt når panelet er åpent og du arbeider med dem. Tilgangen dekker også testsidene, forespørslene translatoren gjør, Zotero på `127.0.0.1:23119`, GitHub og zotero.org. |
-| `storage` | Lagre prosjekter og navnet ditt lokalt. |
+| `storage` | Lagre prosjekter, navnet ditt og språkvalget lokalt. |
 | `activeTab`, `scripting` | Starte elementvelgeren i fanen du står på, også i faner som var åpne før utvidelsen ble installert, og lese testsider med *Vent på skript*. |
 | `sidePanel` (Edge/Chrome) | Vise panelet ved siden av siden. |
 

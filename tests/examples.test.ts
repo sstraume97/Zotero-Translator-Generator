@@ -187,7 +187,7 @@ describe('Lovdata: labels, templates, tables, notes', () => {
       docketNumber: 'HR-2021-2580-A',
       tags: [{ tag: 'Strafferett' }, { tag: 'Grovt bedrageri' }, { tag: 'Reindrift' }, { tag: 'Tilbakebetalingsvedtak' }],
     });
-    expect(item.abstractNote).toMatch(/^En reineier var dømt .*\(Rt-sammendrag\)$/);
+    expect(item.abstractNote).toMatch(/^En tiltalt var dømt .*\(Sammendrag skrevet for testen\)$/);
     expect(item.creators.filter((c: any) => c.creatorType === 'author').map((c: any) => `${c.firstName} ${c.lastName}`)).toEqual([
       'Wenche Elizabeth Arntzen',
       'Erik Thyness',
