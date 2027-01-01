@@ -1,0 +1,63 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Sondre Bogen-Straume. Made by scripts/build-diagrams.mjs; do not edit. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="554" viewBox="0 0 480 554">
+<style>
+text { font: 14px system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; fill: #191d22; }
+.title { font-size: 16px; font-weight: 700; }
+.code { font: 13px ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace; }
+.muted { fill: #58616b; }
+.middle { text-anchor: middle; }
+.end { text-anchor: end; }
+.back { fill: #f3f5f7; }
+.box { fill: #ffffff; stroke: #c3cad1; }
+.main { stroke: #1f66b5; stroke-width: 2; }
+.rule { stroke: #d9dee3; }
+.arrow { fill: none; stroke: #1f66b5; stroke-width: 1.75; stroke-linejoin: round; }
+.head { fill: #1f66b5; }
+@media (prefers-color-scheme: dark) {
+  text { fill: #e6e9ec; }
+  .muted { fill: #a0a9b2; }
+  .back { fill: #1e2328; }
+  .box { fill: #15181c; stroke: #4a535d; }
+  .main { stroke: #7db4f2; }
+  .rule { stroke: #343b43; }
+  .arrow { stroke: #7db4f2; }
+  .head { fill: #7db4f2; }
+}
+</style>
+<rect class="back" width="480" height="554" rx="10"/>
+<rect class="box" x="135" y="20" width="210" height="42" rx="8"/>
+<text x="240" y="46" class="title middle">Eksisterende .js-fil</text>
+<path class="arrow" d="M240 62V83"/>
+<path class="head" d="M240 90l-5.5 -9h11z"/>
+<rect class="box" x="135" y="94" width="210" height="42" rx="8"/>
+<text x="240" y="120" class="code middle">translatorFile.ts</text>
+<path class="arrow" d="M240 136V157"/>
+<path class="head" d="M240 164l-5.5 -9h11z"/>
+<rect class="box" x="135" y="168" width="210" height="42" rx="8"/>
+<text x="240" y="194" class="code middle">importer.ts</text>
+<path class="arrow" d="M240 210V231"/>
+<path class="head" d="M240 238l-5.5 -9h11z"/>
+<rect class="box main" x="135" y="242" width="210" height="58" rx="8"/>
+<text x="240" y="267" class="code middle">TranslatorSpec</text>
+<text x="240" y="287" class="code muted middle">model.ts</text>
+<path class="arrow" d="M240 300v18M125 333V318H355V333"/>
+<path class="head" d="M125 340l-5.5 -9h11z"/>
+<path class="head" d="M355 340l-5.5 -9h11z"/>
+<rect class="box" x="20" y="344" width="210" height="42" rx="8"/>
+<text x="125" y="370" class="code middle">generator.ts</text>
+<rect class="box" x="250" y="344" width="210" height="42" rx="8"/>
+<text x="355" y="370" class="code middle">evaluate.ts</text>
+<path class="arrow" d="M125 386V407"/>
+<path class="head" d="M125 414l-5.5 -9h11z"/>
+<path class="arrow" d="M355 386V407"/>
+<path class="head" d="M355 414l-5.5 -9h11z"/>
+<rect class="box" x="20" y="418" width="210" height="42" rx="8"/>
+<text x="125" y="444" class="code middle">translatorFile.ts</text>
+<rect class="box" x="250" y="418" width="210" height="42" rx="8"/>
+<text x="355" y="444" class="title middle">Forhåndsvisning, tester</text>
+<path class="arrow" d="M125 460V481"/>
+<path class="head" d="M125 488l-5.5 -9h11z"/>
+<rect class="box" x="20" y="492" width="210" height="42" rx="8"/>
+<text x="125" y="518" class="title middle">Ny .js-fil</text>
+</svg>

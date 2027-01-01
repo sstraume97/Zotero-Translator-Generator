@@ -28,6 +28,7 @@
     "test": "vitest run",
     "update-schema": "node scripts/update-schema.mjs",
     "update-engine": "node scripts/update-engine.mjs",
+    "diagrams": "node scripts/build-diagrams.mjs",
     "site": "node scripts/build-site.mjs",
     "lint-examples": "node scripts/lint-examples.mjs",
     "claude-bridge": "node public/claude-bridge.mjs",

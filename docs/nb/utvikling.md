@@ -52,30 +52,13 @@ npm run compile      # typesjekk (tsc --noEmit)
 
 ## 3. Arkitektur
 
-```
-┌──────────────── Nettleserfane ────────────────┐     ┌──────────── Sidepanel ────────────┐
-│  content.ts (innholdsskript)                   │     │  sidepanel/App.tsx (Preact)        │
-│  - Picker: elementvelger                       │◄────┤  - innstillinger (TranslatorSpec)  │
-│  - Highlighter: markering av treff             │ msg │  - forhåndsvisning, tester, kode   │
-│  - evaluate(): kjører spec mot siden           ├────►│  - OpenDialog: fil/Zotero/GitHub   │
-│  - metaTags(): metatagger                      │     │  - store.ts: prosjekter            │
-└────────────────────────────────────────────────┘     └──────┬──────────────┬─────────────┘
-                                                              │              │
-                                        storage.local ◄───────┘              │ fetch
-                                                                             ▼
-                                              Zotero (127.0.0.1:23119) / GitHub
-background.ts: åpner panelet når ikonet klikkes.
-```
+<img src="diagram-architecture.svg" alt="Nettleserfanen (content.ts) og sidepanelet (App.tsx) sender meldinger til hverandre. Sidepanelet lagrer prosjekter i storage.local og henter fra Zotero og GitHub." width="480">
+
+`background.ts` åpner panelet når ikonet klikkes.
 
 Delt logikk ligger i `src/lib/` og er uavhengig av nettleser-API-ene, slik at den kan testes i Node:
 
-```
-                    ┌──────────► generator.ts ──► translatorFile.ts ──► .js-fil
-TranslatorSpec ─────┤
- (model.ts)         └──────────► evaluate.ts  ──► forhåndsvisning / testcaser
-        ▲
-        └── importer.ts ◄── translatorFile.ts ◄── eksisterende .js-fil
-```
+<img src="diagram-data-flow.svg" alt="En eksisterende .js-fil går gjennom translatorFile.ts og importer.ts til TranslatorSpec. Derfra lager generator.ts og translatorFile.ts en ny .js-fil, og evaluate.ts lager forhåndsvisningen og kjører testcasene." width="480">
 
 Et sentralt prinsipp er at **`generator.ts` og `evaluate.ts` har samme semantikk**: koden som genereres, skal gi samme element som evalueringen. Testene kontrollerer dette ved å kjøre den genererte koden og sammenligne. Endres det ene, må det andre endres tilsvarende. `evaluate.ts` brukes til treff, markering og verdier per felt mens brukeren arbeider, og som forhåndsvisning i Firefox; i Edge og Chrome kommer selve forhåndsvisningen fra Zoteros motor.
 
@@ -83,17 +66,7 @@ Et sentralt prinsipp er at **`generator.ts` og `evaluate.ts` har samme semantikk
 
 Forhåndsvisningen og testkjøringen i Edge og Chrome bruker Zoteros egen oversettelsesarkitektur, [zotero/translate](https://github.com/zotero/translate), med [zotero/utilities](https://github.com/zotero/utilities) og Zoteros skjema. Den kjører den ferdige translatorfilen, ikke innstillingene.
 
-```
-┌──────── Sidepanel ────────┐  postMessage  ┌──────── engine.html (sandkasse) ────────┐
-│ lib/engine.ts             ├──────────────►│ Zoteros skript (public/engine/zotero/)   │
-│ - run({code, url, html})  │               │ engine-main.ts:                          │
-│ - fetch() for motoren     │◄──────────────┤ - Zotero.HTTP → spør panelet             │
-│ - translatorer ved behov  │  http /       │ - translatorer: EM og RDF medfølger      │
-└───────────┬───────────────┘  getTranslator│ - ItemSaver samler elementene            │
-            │ pageHtml                       │ - Test/diff fra Zoteros testkjører       │
-            ▼                                └──────────────────────────────────────────┘
-      content.ts: sidens HTML slik den er nå
-```
+<img src="diagram-engine.svg" alt="Nettleserfanen gir sidepanelet sidens HTML slik den er nå (pageHtml). Sidepanelet sender koden, adressen og HTML-en til sandkassen engine.html med postMessage, og sandkassen ber panelet om http og getTranslator." width="480">
 
 - **Sandkasseside.** Zotero kjører translatorkode med `eval`. I MV3 er det bare tillatt i sider som er oppført under `sandbox.pages` i manifestet (`wxt.config.ts`). En sandkasseside har et ugjennomsiktig opphav (`null`): den har ingen utvidelses-API-er, kan ikke gjøre forespørsler til andre nettsteder og kan ikke laste ES-moduler fra utvidelsen. Derfor er `public/engine.html` statisk HTML med vanlige skript i samme rekkefølge som `example/index.html` i zotero/translate, og `engine-main.ts` bygges som et vanlig skript (`defineUnlistedScript`). Skjemaet, datoformatene og de medfølgende translatorene ligger i `public/engine/zotero/data.js`, fordi siden ikke kan hente filer med `fetch()`.
 - **Siden.** Panelet ber innholdsskriptet om sidens HTML (`pageHtml`, uten utvidelsens overlegg) og sender den til motoren, som leser den med `DOMParser`, legger til `<base>` for relative lenker og gir dokumentet `location` med en `Proxy`, slik `Zotero.HTTP.wrapDocument` gjør.
@@ -499,6 +472,7 @@ zotero/translators har verktøy og agent-skills (`.agent/skills/`) for å unders
 | `npm run update-engine` | Henter Zoteros motor på nytt: kloner zotero/translate (med zotero/utilities) og zotero/translators, og kopierer skriptene til `public/engine/zotero/`, testsammenligningen til `src/vendor/zotero/`, og skjemaet (siste fra zotero/zotero-schema, bare engelsk), datoformatene, Embedded Metadata og RDF til `data.js`. Commit-ene står i `public/engine/zotero/VERSIONS.json`. Tar valgfritt lokale kloner: `node scripts/update-engine.mjs <translate> <translators> [schema.json]`. Kommer det nye skript i zotero/translate, må listen `SCRIPTS` i skriptet og `public/engine.html` oppdateres i samme rekkefølge som `example/index.html`. |
 | `npm run lint-examples -- <sti>` | Kopierer filene i `examples/` inn i en klone av zotero/translators, kjører deres ESLint-oppsett og fjerner filene igjen. |
 | `node scripts/release-notes.mjs [tagg]` | Skriver teksten til en utgivelse, fra endringsloggen på begge språk. Feiler hvis taggen ikke stemmer med versjonen. |
+| `npm run diagrams` | Tegner diagrammene i dokumentasjonen på nytt, etter en endring i `scripts/build-diagrams.mjs`. |
 | `npm run site` | Bygger nettstedet i `_site`, se [Nettstedet](#nettstedet). |
 | `node scripts/make-icons.mjs` | Tegner ikonene (16, 32, 48, 96 og 128 px) til `public/icon/`, uten avhengigheter. |
 

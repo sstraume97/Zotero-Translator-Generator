@@ -52,30 +52,13 @@ npm run compile      # type check (tsc --noEmit)
 
 ## 3. Architecture
 
-```
-┌───────────────── Browser tab ─────────────────┐     ┌──────────── Side panel ───────────┐
-│  content.ts (content script)                   │     │  sidepanel/App.tsx (Preact)        │
-│  - Picker: element picker                      │◄────┤  - settings (TranslatorSpec)       │
-│  - Highlighter: marks matches                  │ msg │  - preview, tests, code            │
-│  - evaluate(): runs the spec on the page       ├────►│  - OpenDialog: file/Zotero/GitHub  │
-│  - metaTags(): meta tags                       │     │  - store.ts: projects              │
-└────────────────────────────────────────────────┘     └──────┬──────────────┬─────────────┘
-                                                              │              │
-                                        storage.local ◄───────┘              │ fetch
-                                                                             ▼
-                                              Zotero (127.0.0.1:23119) / GitHub
-background.ts: opens the panel when the icon is clicked.
-```
+<img src="diagram-architecture.svg" alt="The browser tab (content.ts) and the side panel (App.tsx) send messages to each other. The side panel saves projects in storage.local and fetches from Zotero and GitHub." width="480">
+
+`background.ts` opens the panel when the icon is clicked.
 
 Shared logic is in `src/lib/` and does not depend on the browser APIs, so that it can be tested in Node:
 
-```
-                    ┌──────────► generator.ts ──► translatorFile.ts ──► .js file
-TranslatorSpec ─────┤
- (model.ts)         └──────────► evaluate.ts  ──► preview / test cases
-        ▲
-        └── importer.ts ◄── translatorFile.ts ◄── existing .js file
-```
+<img src="diagram-data-flow.svg" alt="An existing .js file goes through translatorFile.ts and importer.ts to TranslatorSpec. From there, generator.ts and translatorFile.ts make a new .js file, and evaluate.ts makes the preview and runs the test cases." width="480">
 
 A central principle is that **`generator.ts` and `evaluate.ts` have the same semantics**: the generated code must give the same item as the evaluation. The tests check this by running the generated code and comparing. If one is changed, the other must be changed accordingly. `evaluate.ts` is used for matches, highlighting and values per field while the user works, and as the preview in Firefox; in Edge and Chrome, the preview itself comes from Zotero's engine.
 
@@ -83,17 +66,7 @@ A central principle is that **`generator.ts` and `evaluate.ts` have the same sem
 
 The preview and the test runs in Edge and Chrome use Zotero's own translation architecture, [zotero/translate](https://github.com/zotero/translate), with [zotero/utilities](https://github.com/zotero/utilities) and Zotero's schema. It runs the finished translator file, not the settings.
 
-```
-┌─────── Side panel ────────┐  postMessage  ┌──────── engine.html (sandbox) ──────────┐
-│ lib/engine.ts             ├──────────────►│ Zotero's scripts (public/engine/zotero/) │
-│ - run({code, url, html})  │               │ engine-main.ts:                          │
-│ - fetch() for the engine  │◄──────────────┤ - Zotero.HTTP → asks the panel           │
-│ - translators on demand   │  http /       │ - translators: EM and RDF included       │
-└───────────┬───────────────┘  getTranslator│ - ItemSaver collects the items           │
-            │ pageHtml                       │ - Test/diff from Zotero's test runner    │
-            ▼                                └──────────────────────────────────────────┘
-      content.ts: the page's HTML as it is now
-```
+<img src="diagram-engine.svg" alt="The browser tab gives the side panel the HTML of the page as it is now (pageHtml). The side panel sends the code, address and HTML to the sandbox engine.html with postMessage, and the sandbox asks the panel for http and getTranslator." width="480">
 
 - **Sandbox page.** Zotero runs translator code with `eval`. In MV3 this is only allowed in pages listed under `sandbox.pages` in the manifest (`wxt.config.ts`). A sandbox page has an opaque origin (`null`): it has no extension APIs, cannot make requests to other websites and cannot load ES modules from the extension. `public/engine.html` is therefore static HTML with ordinary scripts in the same order as `example/index.html` in zotero/translate, and `engine-main.ts` is built as an ordinary script (`defineUnlistedScript`). The schema, the date formats and the included translators are in `public/engine/zotero/data.js`, because the page cannot fetch files with `fetch()`.
 - **The page.** The panel asks the content script for the page's HTML (`pageHtml`, without the extension's overlay) and sends it to the engine, which reads it with `DOMParser`, adds a `<base>` for relative links and gives the document a `location` with a `Proxy`, as `Zotero.HTTP.wrapDocument` does.
@@ -499,6 +472,7 @@ zotero/translators has tools and agent skills (`.agent/skills/`) for examining p
 | `npm run update-engine` | Fetches Zotero's engine again: clones zotero/translate (with zotero/utilities) and zotero/translators, and copies the scripts to `public/engine/zotero/`, the test comparison to `src/vendor/zotero/`, and the schema (the latest from zotero/zotero-schema, English only), the date formats, Embedded Metadata and RDF to `data.js`. The commits are in `public/engine/zotero/VERSIONS.json`. Optionally takes local clones: `node scripts/update-engine.mjs <translate> <translators> [schema.json]`. If zotero/translate gets new scripts, the list `SCRIPTS` in the script and `public/engine.html` must be updated in the same order as `example/index.html`. |
 | `npm run lint-examples -- <path>` | Copies the files in `examples/` into a clone of zotero/translators, runs their ESLint setup and removes the files again. |
 | `node scripts/release-notes.mjs [tag]` | Writes the text of a release, from the changelog in both languages. Fails if the tag does not match the version. |
+| `npm run diagrams` | Draws the diagrams in the documentation again, after a change in `scripts/build-diagrams.mjs`. |
 | `npm run site` | Builds the website in `_site`, see [The website](#the-website). |
 | `node scripts/make-icons.mjs` | Draws the icons (16, 32, 48, 96 and 128 px) to `public/icon/`, without dependencies. |
 

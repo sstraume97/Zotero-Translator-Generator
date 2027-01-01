@@ -1,0 +1,61 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Sondre Bogen-Straume. Made by scripts/build-diagrams.mjs; do not edit. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="542" viewBox="0 0 480 542">
+<style>
+text { font: 14px system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; fill: #191d22; }
+.title { font-size: 16px; font-weight: 700; }
+.code { font: 13px ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace; }
+.muted { fill: #58616b; }
+.middle { text-anchor: middle; }
+.end { text-anchor: end; }
+.back { fill: #f3f5f7; }
+.box { fill: #ffffff; stroke: #c3cad1; }
+.main { stroke: #1f66b5; stroke-width: 2; }
+.rule { stroke: #d9dee3; }
+.arrow { fill: none; stroke: #1f66b5; stroke-width: 1.75; stroke-linejoin: round; }
+.head { fill: #1f66b5; }
+@media (prefers-color-scheme: dark) {
+  text { fill: #e6e9ec; }
+  .muted { fill: #a0a9b2; }
+  .back { fill: #1e2328; }
+  .box { fill: #15181c; stroke: #4a535d; }
+  .main { stroke: #7db4f2; }
+  .rule { stroke: #343b43; }
+  .arrow { stroke: #7db4f2; }
+  .head { fill: #7db4f2; }
+}
+</style>
+<rect class="back" width="480" height="542" rx="10"/>
+<rect class="box" x="20" y="20" width="440" height="62" rx="8"/>
+<text x="36" y="47" class="title">Nettleserfane</text>
+<text x="36" y="68" class="code muted">content.ts</text>
+<rect class="box" x="20" y="134" width="440" height="150" rx="8"/>
+<text x="36" y="161" class="title">Sidepanel</text>
+<text x="36" y="182" class="code muted">lib/engine.ts</text>
+<path class="rule" d="M20 196h440"/>
+<text x="36" y="220" class="code">run()</text>
+<text x="196" y="220">sender kode, adresse og HTML</text>
+<text x="36" y="244" class="code">fetch()</text>
+<text x="196" y="244">henter for motoren</text>
+<text x="36" y="268">Finner andre translatorer ved behov</text>
+<rect class="box" x="20" y="348" width="440" height="174" rx="8"/>
+<text x="36" y="375" class="title">Sandkasse</text>
+<text x="36" y="396" class="code muted">engine.html, engine-main.ts</text>
+<path class="rule" d="M20 410h440"/>
+<text x="36" y="434" class="code">Zotero.HTTP</text>
+<text x="196" y="434">spør panelet</text>
+<text x="36" y="458" class="code">ItemSaver</text>
+<text x="196" y="458">samler elementene</text>
+<text x="36" y="482" class="code">Test, diff</text>
+<text x="196" y="482">fra Zoteros testkjører</text>
+<text x="36" y="506">Zoteros skript, med translatorene EM og RDF</text>
+<path class="arrow" d="M240 82V123"/>
+<path class="head" d="M240 130l-5.5 -9h11z"/>
+<text x="256" y="112" class="code muted">pageHtml</text>
+<text x="208" y="321" class="code muted end">postMessage</text>
+<path class="arrow" d="M224 284V337"/>
+<path class="head" d="M224 344l-5.5 -9h11z"/>
+<path class="arrow" d="M256 295V348"/>
+<path class="head" d="M256 288l-5.5 9h11z"/>
+<text x="272" y="321" class="code muted">http, getTranslator</text>
+</svg>

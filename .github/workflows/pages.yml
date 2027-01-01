@@ -10,6 +10,7 @@ on:
       - 'docs/**'
       - 'site/**'
       - 'public/icon/**'
+      - 'scripts/build-diagrams.mjs'
       - 'scripts/build-site.mjs'
       - 'package-lock.json'
       - '.github/workflows/pages.yml'

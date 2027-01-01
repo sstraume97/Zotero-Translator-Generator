@@ -4,6 +4,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error a script without types
+import { diagrams } from '../scripts/build-diagrams.mjs';
 
 const root = join(__dirname, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n');
@@ -51,6 +53,10 @@ describe('documentation', () => {
       expect(read(en)).toContain(`· [Norsk](${relative(dirname(en), nb)})`);
       expect(read(nb)).toContain(`[English](${relative(dirname(nb), en)}) ·`);
     }
+  });
+
+  it('has diagrams that are up to date (npm run diagrams)', () => {
+    for (const [file, svg] of diagrams()) expect(read(file), file).toBe(svg);
   });
 
   it.each(FILES)('has working links in %s', (file) => {
